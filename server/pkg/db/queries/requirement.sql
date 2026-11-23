@@ -2,11 +2,11 @@
 INSERT INTO requirement (
     workspace_id, source_host, external_id, source_url, source_snapshot,
     source_digest, source_lock_version, requester_id, agent_id, project_id,
-    intake_operation_id
+    intake_operation_id, notifications_managed_externally
 ) VALUES (
     @workspace_id, @source_host, @external_id, @source_url, @source_snapshot::jsonb,
     @source_digest, sqlc.narg('source_lock_version'), @requester_id, @agent_id,
-    sqlc.narg('project_id'), sqlc.narg('intake_operation_id')
+    sqlc.narg('project_id'), sqlc.narg('intake_operation_id'), @notifications_managed_externally
 )
 ON CONFLICT (workspace_id, source_host, external_id) DO NOTHING
 RETURNING *;

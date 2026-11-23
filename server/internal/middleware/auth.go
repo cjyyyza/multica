@@ -61,29 +61,19 @@ func rejectTemporarilyDisabledUser(w http.ResponseWriter, r *http.Request, userI
 func Auth(queries *db.Queries, patCache *auth.PATCache, cloudPAT *auth.CloudPATVerifier, cfSigner *auth.CloudFrontSigner, routes ...chi.Routes) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// X-Actor-Source is server-set only — any value supplied by
-			// the client is untrusted and discarded before the auth
-			// branches run. Only the mat_ branch below re-sets it. This
-			// is what prevents a client from sending a normal mul_ PAT
-			// plus a forged `X-Actor-Source: member` (or anything else)
-			// to convince a downstream handler that its request came
-			// from a non-task-token path.
+			// Identity, actor-source, and policy headers are server-set only —
+			// strip any client-supplied values unconditionally before any auth
+			// branch runs. This prevents smuggling X-User-ID on user-less
+			// credentials (such as mst_ service tokens), forging X-User-Email,
+			// forging X-Actor-Source or X-Service-Token-ID, or replaying an
+			// observable (agent_id, task_id) pair on a normal JWT/PAT
+			// (MUL-3428, #4313).
+			r.Header.Del("X-User-ID")
+			r.Header.Del("X-User-Email")
 			r.Header.Del("X-Actor-Source")
-
-			// Agent identity is server-set for exactly the same reason,
-			// and the rest of the codebase already assumes it (see
-			// resolveActor, actor_guards.go, CreateIssue). Only the mat_
-			// branch below re-stamps these from the token row.
-			//
-			// Without the strip, resolveActor's pair requirement was not a
-			// boundary: BOTH ids are readable by any workspace member
-			// (GET /api/issues/{id}/task-runs returns agent_id + task_id),
-			// so a member could replay a live pair on their own JWT/PAT and
-			// be resolved as that agent — and, since MUL-6951, act with the
-			// authority of that run's originator. MUL-3428, reported and
-			// fixed in #4313.
 			r.Header.Del("X-Agent-ID")
 			r.Header.Del("X-Task-ID")
+			r.Header.Del(HeaderServiceTokenID)
 			r.Header.Del(taskpolicy.HeaderTaskMode)
 			r.Header.Del(taskpolicy.HeaderRequirementID)
 			r.Header.Del(taskpolicy.HeaderChatSessionID)
@@ -99,6 +89,16 @@ func Auth(queries *db.Queries, patCache *auth.PATCache, cloudPAT *auth.CloudPATV
 			if fromCookie && !auth.ValidateCSRF(r) {
 				slog.Debug("auth: CSRF validation failed", "path", r.URL.Path)
 				http.Error(w, `{"error":"CSRF validation failed"}`, http.StatusForbidden)
+				return
+			}
+
+			// Workspace-scoped service token: "mst_" prefix. Verified directly
+			// against Postgres (no stale cache), gated by exact route + scope
+			// allow-list, and optionally resolves X-Act-As-Provider +
+			// X-Act-As-External-ID into an authoritative member identity for
+			// standard workspace APIs.
+			if strings.HasPrefix(tokenString, ServiceTokenPrefix) {
+				authenticateServiceToken(w, r, next, queries, tokenString, routes)
 				return
 			}
 

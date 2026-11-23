@@ -23,6 +23,7 @@ import (
 var ErrWakeupInput = errors.New("invalid wakeup")
 var ErrWakeupConflict = errors.New("wakeup changed; refresh and retry")
 var ErrWakeupForbidden = errors.New("wakeup permission denied")
+var errWakeupAgentInvocationDenied = fmt.Errorf("%w: member cannot invoke this agent", ErrWakeupForbidden)
 
 // WakeupEventTypes is independent of plugin availability. These facts have
 // transactional capture into matching receipts, including non-HTTP writers.
@@ -478,8 +479,11 @@ func (s *IssueWakeupService) saveWakeupInTx(ctx context.Context, tx pgx.Tx, issu
 		return out, fmt.Errorf("%w: agent_id is required", ErrWakeupInput)
 	}
 	agent, err := q.GetAgentInWorkspace(ctx, db.GetAgentInWorkspaceParams{ID: agentID, WorkspaceID: issue.WorkspaceID})
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return out, ErrWakeupForbidden
+	}
+	if err != nil {
+		return out, err
 	}
 	if err = s.authorize(ctx, q, issue.WorkspaceID, member, agent); err != nil {
 		return out, err
@@ -646,8 +650,12 @@ func (s *IssueWakeupService) authorize(ctx context.Context, q *db.Queries, ws, m
 		}
 		return err
 	}
-	if !CanMemberInvokeAgent(ctx, q, a, member, ws) {
-		return ErrWakeupForbidden
+	allowed, err := memberMayInvokeAgent(ctx, q, a, member, ws)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return errWakeupAgentInvocationDenied
 	}
 	return nil
 }

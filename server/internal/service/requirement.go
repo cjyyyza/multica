@@ -358,6 +358,7 @@ func appendRequirementEvent(ctx context.Context, q *db.Queries, actor Requiremen
 		FromState:  pgtype.Text{String: fromState, Valid: fromState != ""},
 		ToState:    pgtype.Text{String: toState, Valid: toState != ""},
 		EntityRefs: entityRefs, RequestID: pgtype.Text{String: requestID, Valid: requestID != ""},
+		NotificationsManagedExternally: row.NotificationsManagedExternally,
 	})
 	if err != nil {
 		return db.RequirementEvent{}, fmt.Errorf("append requirement event: %w", err)

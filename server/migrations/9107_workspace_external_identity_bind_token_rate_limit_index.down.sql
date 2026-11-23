@@ -1,0 +1,1 @@
+DROP INDEX CONCURRENTLY IF EXISTS idx_workspace_external_identity_bind_token_rate_limit;

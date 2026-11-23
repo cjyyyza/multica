@@ -18,7 +18,7 @@ WHERE id = $1
   AND workspace_id = $2
   AND revision = $3
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type AdvanceRequirementRevisionParams struct {
@@ -52,6 +52,7 @@ func (q *Queries) AdvanceRequirementRevision(ctx context.Context, arg AdvanceReq
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -69,7 +70,7 @@ WHERE id = $2
   AND chat_session_id IS NULL
   AND issue_id IS NULL
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type BindRequirementChatSessionParams struct {
@@ -109,6 +110,7 @@ func (q *Queries) BindRequirementChatSession(ctx context.Context, arg BindRequir
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -125,7 +127,7 @@ WHERE id = $2
   AND source_host = 'multica'
   AND issue_id IS NULL
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type BindRequirementDelegationIssueParams struct {
@@ -165,6 +167,7 @@ func (q *Queries) BindRequirementDelegationIssue(ctx context.Context, arg BindRe
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -181,7 +184,7 @@ WHERE id = $2
   AND chat_session_id = $5
   AND issue_id IS NULL
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type BindRequirementIssueParams struct {
@@ -223,6 +226,7 @@ func (q *Queries) BindRequirementIssue(ctx context.Context, arg BindRequirementI
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -237,7 +241,7 @@ WHERE id = $2
   AND workspace_id = $3
   AND revision = $4
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type CancelRequirementParams struct {
@@ -277,6 +281,7 @@ func (q *Queries) CancelRequirement(ctx context.Context, arg CancelRequirementPa
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -285,28 +290,29 @@ const createRequirement = `-- name: CreateRequirement :one
 INSERT INTO requirement (
     workspace_id, source_host, external_id, source_url, source_snapshot,
     source_digest, source_lock_version, requester_id, agent_id, project_id,
-    intake_operation_id
+    intake_operation_id, notifications_managed_externally
 ) VALUES (
     $1, $2, $3, $4, $5::jsonb,
     $6, $7, $8, $9,
-    $10, $11
+    $10, $11, $12
 )
 ON CONFLICT (workspace_id, source_host, external_id) DO NOTHING
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type CreateRequirementParams struct {
-	WorkspaceID       pgtype.UUID `json:"workspace_id"`
-	SourceHost        string      `json:"source_host"`
-	ExternalID        string      `json:"external_id"`
-	SourceUrl         string      `json:"source_url"`
-	SourceSnapshot    []byte      `json:"source_snapshot"`
-	SourceDigest      string      `json:"source_digest"`
-	SourceLockVersion pgtype.Int8 `json:"source_lock_version"`
-	RequesterID       pgtype.UUID `json:"requester_id"`
-	AgentID           pgtype.UUID `json:"agent_id"`
-	ProjectID         pgtype.UUID `json:"project_id"`
-	IntakeOperationID pgtype.UUID `json:"intake_operation_id"`
+	WorkspaceID                    pgtype.UUID `json:"workspace_id"`
+	SourceHost                     string      `json:"source_host"`
+	ExternalID                     string      `json:"external_id"`
+	SourceUrl                      string      `json:"source_url"`
+	SourceSnapshot                 []byte      `json:"source_snapshot"`
+	SourceDigest                   string      `json:"source_digest"`
+	SourceLockVersion              pgtype.Int8 `json:"source_lock_version"`
+	RequesterID                    pgtype.UUID `json:"requester_id"`
+	AgentID                        pgtype.UUID `json:"agent_id"`
+	ProjectID                      pgtype.UUID `json:"project_id"`
+	IntakeOperationID              pgtype.UUID `json:"intake_operation_id"`
+	NotificationsManagedExternally bool        `json:"notifications_managed_externally"`
 }
 
 func (q *Queries) CreateRequirement(ctx context.Context, arg CreateRequirementParams) (Requirement, error) {
@@ -322,6 +328,7 @@ func (q *Queries) CreateRequirement(ctx context.Context, arg CreateRequirementPa
 		arg.AgentID,
 		arg.ProjectID,
 		arg.IntakeOperationID,
+		arg.NotificationsManagedExternally,
 	)
 	var i Requirement
 	err := row.Scan(
@@ -346,6 +353,7 @@ func (q *Queries) CreateRequirement(ctx context.Context, arg CreateRequirementPa
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -517,7 +525,7 @@ func (q *Queries) GetLatestRequirementTaskForIssue(ctx context.Context, arg GetL
 }
 
 const getRequirement = `-- name: GetRequirement :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -551,12 +559,13 @@ func (q *Queries) GetRequirement(ctx context.Context, arg GetRequirementParams) 
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
 
 const getRequirementByChatSession = `-- name: GetRequirementByChatSession :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE workspace_id = $1 AND chat_session_id = $2
 `
 
@@ -590,12 +599,13 @@ func (q *Queries) GetRequirementByChatSession(ctx context.Context, arg GetRequir
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
 
 const getRequirementByIssue = `-- name: GetRequirementByIssue :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE workspace_id = $1 AND issue_id = $2
 `
 
@@ -629,12 +639,13 @@ func (q *Queries) GetRequirementByIssue(ctx context.Context, arg GetRequirementB
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
 
 const getRequirementBySource = `-- name: GetRequirementBySource :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE workspace_id = $1
   AND source_host = $2
   AND external_id = $3
@@ -671,6 +682,7 @@ func (q *Queries) GetRequirementBySource(ctx context.Context, arg GetRequirement
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -951,7 +963,7 @@ func (q *Queries) LockIssueForRequirement(ctx context.Context, arg LockIssueForR
 }
 
 const lockRequirement = `-- name: LockRequirement :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE id = $1 AND workspace_id = $2
 FOR UPDATE
 `
@@ -986,12 +998,13 @@ func (q *Queries) LockRequirement(ctx context.Context, arg LockRequirementParams
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
 
 const lockRequirementByChatSession = `-- name: LockRequirementByChatSession :one
-SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at FROM requirement
+SELECT id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally FROM requirement
 WHERE workspace_id = $1 AND chat_session_id = $2
 FOR UPDATE
 `
@@ -1026,6 +1039,7 @@ func (q *Queries) LockRequirementByChatSession(ctx context.Context, arg LockRequ
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -1041,7 +1055,7 @@ WHERE id = $3
   AND revision = $5
   AND issue_id IS NULL
   AND cancelled_at IS NULL
-RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at
+RETURNING id, workspace_id, source_host, external_id, source_url, source_snapshot, source_digest, source_lock_version, requester_id, agent_id, project_id, chat_session_id, issue_id, intake_operation_id, intake_state, revision, cancelled_at, cancel_reason, last_error, created_at, updated_at, notifications_managed_externally
 `
 
 type UpdateRequirementIntakeStateParams struct {
@@ -1083,6 +1097,7 @@ func (q *Queries) UpdateRequirementIntakeState(ctx context.Context, arg UpdateRe
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }

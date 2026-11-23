@@ -59,6 +59,10 @@ func TestRequireHumanActor_BlocksMachineCredentials(t *testing.T) {
 		// of machine credential as mat_ for billing-authorization
 		// purposes.
 		{name: "cloud_pat", actorSource: "cloud_pat"},
+		// mst_ workspace service token — set in middleware/auth.go's mst_
+		// branch. Service tokens must never pass human-only approval,
+		// credential-minting, or binding-confirmation gates.
+		{name: "service_token", actorSource: "service_token"},
 	}
 
 	for _, tc := range cases {

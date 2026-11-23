@@ -1906,7 +1906,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 					r.Get("/vcs/connections", h.ListVCSConnections)
 					r.With(handler.RequireHumanActor).Post("/requirements", h.CreateRequirement)
 					r.With(handler.RequireHumanActor).Post("/requirement-delegations", h.CreateRequirementDelegation)
-					r.With(handler.RequireHumanActor).Post("/requirement-requests", h.CreateNativeRequirement)
+					r.With(handler.RequireHumanOrServiceActor).Post("/requirement-requests", h.CreateNativeRequirement)
 					r.Get("/requirements", h.GetRequirementByChat)
 					r.Get("/requirements/{requirementId}", h.GetRequirementByID)
 					r.With(handler.RequireHumanActor).Post("/requirements/{requirementId}/messages", h.SendRequirementMessage)
@@ -2129,8 +2129,42 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 					r.Post("/popo/bridge-pairings", h.CreatePopoBridgePairing)
 					r.Delete("/popo/bridges/{bridgeId}", h.RevokePopoBridge)
 				})
+
+				// Workspace service tokens (admin-only, human-only) and member
+				// self-managed external identity bindings (member, human-only).
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.RequireWorkspaceMemberFromURL(queries, "id"))
+					r.Use(handler.RequireHumanActor)
+					r.Get("/external-identities/me", h.ListMyExternalIdentities)
+					r.Delete("/external-identities/me/{bindingId}", h.DeleteMyExternalIdentity)
+				})
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.RequireWorkspaceRoleFromURL(queries, "id", "owner", "admin"))
+					r.Use(handler.RequireHumanActor)
+					r.Get("/service-tokens", h.ListWorkspaceServiceTokens)
+					r.Post("/service-tokens", h.CreateWorkspaceServiceToken)
+					r.Delete("/service-tokens/{tokenId}", h.RevokeWorkspaceServiceToken)
+				})
+
+				// Service-token primitives (no member impersonation required):
+				// mint bind confirmation links, lookup member external identities,
+				// and pull cursor-ordered requirement lifecycle events.
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.RequireServiceToken)
+					r.Post("/external-identities/bind-tokens", h.CreateExternalIdentityBindToken)
+					r.Post("/external-identities/lookup", h.LookupExternalIdentities)
+				})
+				// Requirement event feed supports both mst_ service tokens
+				// (scope events:read) and human workspace members.
+				r.Get("/events/requirements", h.ListRequirementEvents)
 			})
 		})
+
+		// Generic external-identity one-time bind token preview & redemption.
+		// User-scoped (not workspace-scoped) because the user lands here from
+		// an external link before selecting a workspace.
+		r.With(handler.RequireHumanActor).Get("/api/external-identities/bind/preview", h.PreviewExternalIdentityBindToken)
+		r.With(handler.RequireHumanActor).Post("/api/external-identities/bind/redeem", h.RedeemExternalIdentityBindToken)
 
 		// Lark binding-token redemption. NOT workspace-scoped because
 		// the redeemer hits this BEFORE they have any workspace

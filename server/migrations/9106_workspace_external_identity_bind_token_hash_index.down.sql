@@ -1,0 +1,1 @@
+DROP INDEX CONCURRENTLY IF EXISTS uq_workspace_external_identity_bind_token_hash;

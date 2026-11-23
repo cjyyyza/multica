@@ -85,6 +85,19 @@ func TestRefreshCloudFrontCookies_NilSigner(t *testing.T) {
 	}
 }
 
+func TestRefreshCloudFrontCookies_SkipsWorkspaceServiceTokens(t *testing.T) {
+	handler := RefreshCloudFrontCookies(testSigner(t))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/one/events/requirements", nil)
+	req = req.WithContext(WithServiceTokenContext(req.Context(), ServiceTokenInfo{Scopes: []string{ScopeEventsRead}}))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent || len(rec.Result().Cookies()) != 0 {
+		t.Fatal("a workspace event consumer must receive its response without browser CDN cookies")
+	}
+}
+
 func TestRefreshCloudFrontCookies_SkipsWhenCookiePresent(t *testing.T) {
 	signer := testSigner(t)
 	handler := RefreshCloudFrontCookies(signer)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

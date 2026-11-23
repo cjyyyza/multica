@@ -12,29 +12,35 @@ import (
 )
 
 const appendRequirementEvent = `-- name: AppendRequirementEvent :one
+WITH writer AS MATERIALIZED (
+    SELECT pg_advisory_xact_lock(hashtextextended('requirement_event:' || ($1::uuid)::text, 0))
+)
 INSERT INTO requirement_event (
     workspace_id, requirement_id, actor_type, actor_id, action,
-    from_state, to_state, entity_refs, request_id
-) VALUES (
-    $1, $2, $3, $4, $5,
-    $6, $7, $8::jsonb,
-    $9
+    from_state, to_state, entity_refs, request_id, notifications_managed_externally
 )
-RETURNING id, workspace_id, requirement_id, actor_type, actor_id, action, from_state, to_state, entity_refs, request_id, created_at
+SELECT $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text,
+       $6::text, $7::text, $8::jsonb, $9::text,
+       $10::boolean
+FROM writer
+RETURNING id, workspace_id, requirement_id, actor_type, actor_id, action, from_state, to_state, entity_refs, request_id, created_at, seq, notifications_managed_externally
 `
 
 type AppendRequirementEventParams struct {
-	WorkspaceID   pgtype.UUID `json:"workspace_id"`
-	RequirementID pgtype.UUID `json:"requirement_id"`
-	ActorType     string      `json:"actor_type"`
-	ActorID       pgtype.UUID `json:"actor_id"`
-	Action        string      `json:"action"`
-	FromState     pgtype.Text `json:"from_state"`
-	ToState       pgtype.Text `json:"to_state"`
-	EntityRefs    []byte      `json:"entity_refs"`
-	RequestID     pgtype.Text `json:"request_id"`
+	WorkspaceID                    pgtype.UUID `json:"workspace_id"`
+	RequirementID                  pgtype.UUID `json:"requirement_id"`
+	ActorType                      string      `json:"actor_type"`
+	ActorID                        pgtype.UUID `json:"actor_id"`
+	Action                         string      `json:"action"`
+	FromState                      pgtype.Text `json:"from_state"`
+	ToState                        pgtype.Text `json:"to_state"`
+	EntityRefs                     []byte      `json:"entity_refs"`
+	RequestID                      pgtype.Text `json:"request_id"`
+	NotificationsManagedExternally bool        `json:"notifications_managed_externally"`
 }
 
+// Take the workspace lock before the identity default allocates seq. A poller
+// can then advance past a committed row without skipping an older open write.
 func (q *Queries) AppendRequirementEvent(ctx context.Context, arg AppendRequirementEventParams) (RequirementEvent, error) {
 	row := q.db.QueryRow(ctx, appendRequirementEvent,
 		arg.WorkspaceID,
@@ -46,6 +52,7 @@ func (q *Queries) AppendRequirementEvent(ctx context.Context, arg AppendRequirem
 		arg.ToState,
 		arg.EntityRefs,
 		arg.RequestID,
+		arg.NotificationsManagedExternally,
 	)
 	var i RequirementEvent
 	err := row.Scan(
@@ -60,6 +67,8 @@ func (q *Queries) AppendRequirementEvent(ctx context.Context, arg AppendRequirem
 		&i.EntityRefs,
 		&i.RequestID,
 		&i.CreatedAt,
+		&i.Seq,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
 }
@@ -94,7 +103,7 @@ func (q *Queries) CountRequirementParticipantRevisionEvents(ctx context.Context,
 }
 
 const getRequirementEvent = `-- name: GetRequirementEvent :one
-SELECT id, workspace_id, requirement_id, actor_type, actor_id, action, from_state, to_state, entity_refs, request_id, created_at FROM requirement_event
+SELECT id, workspace_id, requirement_id, actor_type, actor_id, action, from_state, to_state, entity_refs, request_id, created_at, seq, notifications_managed_externally FROM requirement_event
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -118,6 +127,190 @@ func (q *Queries) GetRequirementEvent(ctx context.Context, arg GetRequirementEve
 		&i.EntityRefs,
 		&i.RequestID,
 		&i.CreatedAt,
+		&i.Seq,
+		&i.NotificationsManagedExternally,
 	)
 	return i, err
+}
+
+const getRequirementEventTarget = `-- name: GetRequirementEventTarget :one
+SELECT r.id, r.workspace_id, r.source_host, r.external_id, r.source_url, r.source_snapshot, r.source_digest, r.source_lock_version, r.requester_id, r.agent_id, r.project_id, r.chat_session_id, r.issue_id, r.intake_operation_id, r.intake_state, r.revision, r.cancelled_at, r.cancel_reason, r.last_error, r.created_at, r.updated_at, r.notifications_managed_externally, COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(s.category, '')::text AS issue_status_category,
+       (r.issue_id IS NOT NULL AND i.id IS NULL)::boolean AS issue_deleted
+FROM requirement r
+LEFT JOIN issue i ON i.id = r.issue_id AND i.workspace_id = r.workspace_id
+LEFT JOIN issue_status s ON s.workspace_id = i.workspace_id AND s.key = i.status
+WHERE r.id = $1 AND r.workspace_id = $2
+`
+
+type GetRequirementEventTargetParams struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+}
+
+type GetRequirementEventTargetRow struct {
+	Requirement         Requirement `json:"requirement"`
+	IssueStatus         string      `json:"issue_status"`
+	IssueStatusCategory string      `json:"issue_status_category"`
+	IssueDeleted        bool        `json:"issue_deleted"`
+}
+
+func (q *Queries) GetRequirementEventTarget(ctx context.Context, arg GetRequirementEventTargetParams) (GetRequirementEventTargetRow, error) {
+	row := q.db.QueryRow(ctx, getRequirementEventTarget, arg.ID, arg.WorkspaceID)
+	var i GetRequirementEventTargetRow
+	err := row.Scan(
+		&i.Requirement.ID,
+		&i.Requirement.WorkspaceID,
+		&i.Requirement.SourceHost,
+		&i.Requirement.ExternalID,
+		&i.Requirement.SourceUrl,
+		&i.Requirement.SourceSnapshot,
+		&i.Requirement.SourceDigest,
+		&i.Requirement.SourceLockVersion,
+		&i.Requirement.RequesterID,
+		&i.Requirement.AgentID,
+		&i.Requirement.ProjectID,
+		&i.Requirement.ChatSessionID,
+		&i.Requirement.IssueID,
+		&i.Requirement.IntakeOperationID,
+		&i.Requirement.IntakeState,
+		&i.Requirement.Revision,
+		&i.Requirement.CancelledAt,
+		&i.Requirement.CancelReason,
+		&i.Requirement.LastError,
+		&i.Requirement.CreatedAt,
+		&i.Requirement.UpdatedAt,
+		&i.Requirement.NotificationsManagedExternally,
+		&i.IssueStatus,
+		&i.IssueStatusCategory,
+		&i.IssueDeleted,
+	)
+	return i, err
+}
+
+const listRequirementEventsAfterSeq = `-- name: ListRequirementEventsAfterSeq :many
+SELECT id, workspace_id, requirement_id, actor_type, actor_id, action, from_state, to_state, entity_refs, request_id, created_at, seq, notifications_managed_externally
+FROM requirement_event
+WHERE workspace_id = $1
+  AND seq > $2::bigint
+  AND ($3::uuid IS NULL OR requirement_id = $3::uuid)
+  AND (cardinality($4::text[]) = 0 OR action = ANY($4::text[]))
+ORDER BY seq ASC
+LIMIT $5
+`
+
+type ListRequirementEventsAfterSeqParams struct {
+	WorkspaceID   pgtype.UUID `json:"workspace_id"`
+	AfterSeq      int64       `json:"after_seq"`
+	RequirementID pgtype.UUID `json:"requirement_id"`
+	Actions       []string    `json:"actions"`
+	PageLimit     int32       `json:"page_limit"`
+}
+
+func (q *Queries) ListRequirementEventsAfterSeq(ctx context.Context, arg ListRequirementEventsAfterSeqParams) ([]RequirementEvent, error) {
+	rows, err := q.db.Query(ctx, listRequirementEventsAfterSeq,
+		arg.WorkspaceID,
+		arg.AfterSeq,
+		arg.RequirementID,
+		arg.Actions,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RequirementEvent{}
+	for rows.Next() {
+		var i RequirementEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RequirementID,
+			&i.ActorType,
+			&i.ActorID,
+			&i.Action,
+			&i.FromState,
+			&i.ToState,
+			&i.EntityRefs,
+			&i.RequestID,
+			&i.CreatedAt,
+			&i.Seq,
+			&i.NotificationsManagedExternally,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRequirementEventsAfterSeqForParticipant = `-- name: ListRequirementEventsAfterSeqForParticipant :many
+SELECT re.id, re.workspace_id, re.requirement_id, re.actor_type, re.actor_id, re.action, re.from_state, re.to_state, re.entity_refs, re.request_id, re.created_at, re.seq, re.notifications_managed_externally
+FROM requirement_event AS re
+WHERE re.workspace_id = $1
+  AND re.seq > $2::bigint
+  AND ($3::uuid IS NULL OR re.requirement_id = $3::uuid)
+  AND (cardinality($4::text[]) = 0 OR re.action = ANY($4::text[]))
+  AND EXISTS (
+      SELECT 1
+      FROM requirement_participant AS rp
+      WHERE rp.workspace_id = re.workspace_id
+        AND rp.requirement_id = re.requirement_id
+        AND rp.user_id = $5
+  )
+ORDER BY re.seq ASC
+LIMIT $6
+`
+
+type ListRequirementEventsAfterSeqForParticipantParams struct {
+	WorkspaceID   pgtype.UUID `json:"workspace_id"`
+	AfterSeq      int64       `json:"after_seq"`
+	RequirementID pgtype.UUID `json:"requirement_id"`
+	Actions       []string    `json:"actions"`
+	UserID        pgtype.UUID `json:"user_id"`
+	PageLimit     int32       `json:"page_limit"`
+}
+
+func (q *Queries) ListRequirementEventsAfterSeqForParticipant(ctx context.Context, arg ListRequirementEventsAfterSeqForParticipantParams) ([]RequirementEvent, error) {
+	rows, err := q.db.Query(ctx, listRequirementEventsAfterSeqForParticipant,
+		arg.WorkspaceID,
+		arg.AfterSeq,
+		arg.RequirementID,
+		arg.Actions,
+		arg.UserID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RequirementEvent{}
+	for rows.Next() {
+		var i RequirementEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RequirementID,
+			&i.ActorType,
+			&i.ActorID,
+			&i.Action,
+			&i.FromState,
+			&i.ToState,
+			&i.EntityRefs,
+			&i.RequestID,
+			&i.CreatedAt,
+			&i.Seq,
+			&i.NotificationsManagedExternally,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

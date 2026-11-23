@@ -1921,27 +1921,28 @@ type QuickAction struct {
 }
 
 type Requirement struct {
-	ID                pgtype.UUID        `json:"id"`
-	WorkspaceID       pgtype.UUID        `json:"workspace_id"`
-	SourceHost        string             `json:"source_host"`
-	ExternalID        string             `json:"external_id"`
-	SourceUrl         string             `json:"source_url"`
-	SourceSnapshot    []byte             `json:"source_snapshot"`
-	SourceDigest      string             `json:"source_digest"`
-	SourceLockVersion pgtype.Int8        `json:"source_lock_version"`
-	RequesterID       pgtype.UUID        `json:"requester_id"`
-	AgentID           pgtype.UUID        `json:"agent_id"`
-	ProjectID         pgtype.UUID        `json:"project_id"`
-	ChatSessionID     pgtype.UUID        `json:"chat_session_id"`
-	IssueID           pgtype.UUID        `json:"issue_id"`
-	IntakeOperationID pgtype.UUID        `json:"intake_operation_id"`
-	IntakeState       string             `json:"intake_state"`
-	Revision          int64              `json:"revision"`
-	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
-	CancelReason      pgtype.Text        `json:"cancel_reason"`
-	LastError         pgtype.Text        `json:"last_error"`
-	CreatedAt         pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	ID                             pgtype.UUID        `json:"id"`
+	WorkspaceID                    pgtype.UUID        `json:"workspace_id"`
+	SourceHost                     string             `json:"source_host"`
+	ExternalID                     string             `json:"external_id"`
+	SourceUrl                      string             `json:"source_url"`
+	SourceSnapshot                 []byte             `json:"source_snapshot"`
+	SourceDigest                   string             `json:"source_digest"`
+	SourceLockVersion              pgtype.Int8        `json:"source_lock_version"`
+	RequesterID                    pgtype.UUID        `json:"requester_id"`
+	AgentID                        pgtype.UUID        `json:"agent_id"`
+	ProjectID                      pgtype.UUID        `json:"project_id"`
+	ChatSessionID                  pgtype.UUID        `json:"chat_session_id"`
+	IssueID                        pgtype.UUID        `json:"issue_id"`
+	IntakeOperationID              pgtype.UUID        `json:"intake_operation_id"`
+	IntakeState                    string             `json:"intake_state"`
+	Revision                       int64              `json:"revision"`
+	CancelledAt                    pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason                   pgtype.Text        `json:"cancel_reason"`
+	LastError                      pgtype.Text        `json:"last_error"`
+	CreatedAt                      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                      pgtype.Timestamptz `json:"updated_at"`
+	NotificationsManagedExternally bool               `json:"notifications_managed_externally"`
 }
 
 type RequirementAction struct {
@@ -1982,17 +1983,19 @@ type RequirementCandidate struct {
 }
 
 type RequirementEvent struct {
-	ID            pgtype.UUID        `json:"id"`
-	WorkspaceID   pgtype.UUID        `json:"workspace_id"`
-	RequirementID pgtype.UUID        `json:"requirement_id"`
-	ActorType     string             `json:"actor_type"`
-	ActorID       pgtype.UUID        `json:"actor_id"`
-	Action        string             `json:"action"`
-	FromState     pgtype.Text        `json:"from_state"`
-	ToState       pgtype.Text        `json:"to_state"`
-	EntityRefs    []byte             `json:"entity_refs"`
-	RequestID     pgtype.Text        `json:"request_id"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ID                             pgtype.UUID        `json:"id"`
+	WorkspaceID                    pgtype.UUID        `json:"workspace_id"`
+	RequirementID                  pgtype.UUID        `json:"requirement_id"`
+	ActorType                      string             `json:"actor_type"`
+	ActorID                        pgtype.UUID        `json:"actor_id"`
+	Action                         string             `json:"action"`
+	FromState                      pgtype.Text        `json:"from_state"`
+	ToState                        pgtype.Text        `json:"to_state"`
+	EntityRefs                     []byte             `json:"entity_refs"`
+	RequestID                      pgtype.Text        `json:"request_id"`
+	CreatedAt                      pgtype.Timestamptz `json:"created_at"`
+	Seq                            int64              `json:"seq"`
+	NotificationsManagedExternally bool               `json:"notifications_managed_externally"`
 }
 
 type RequirementOutbox struct {
@@ -2526,6 +2529,30 @@ type WorkspaceComposioConnection struct {
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
 }
 
+type WorkspaceExternalIdentity struct {
+	ID                 pgtype.UUID        `json:"id"`
+	WorkspaceID        pgtype.UUID        `json:"workspace_id"`
+	UserID             pgtype.UUID        `json:"user_id"`
+	Provider           string             `json:"provider"`
+	ExternalID         pgtype.Text        `json:"external_id"`
+	BoundAt            pgtype.Timestamptz `json:"bound_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	PreviousExternalID pgtype.Text        `json:"previous_external_id"`
+}
+
+type WorkspaceExternalIdentityBindToken struct {
+	ID             pgtype.UUID        `json:"id"`
+	TokenHash      string             `json:"token_hash"`
+	WorkspaceID    pgtype.UUID        `json:"workspace_id"`
+	ServiceTokenID pgtype.UUID        `json:"service_token_id"`
+	Provider       string             `json:"provider"`
+	ExternalID     string             `json:"external_id"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	RedeemedAt     pgtype.Timestamptz `json:"redeemed_at"`
+	RedeemedBy     pgtype.UUID        `json:"redeemed_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type WorkspaceInvitation struct {
 	ID            pgtype.UUID        `json:"id"`
 	WorkspaceID   pgtype.UUID        `json:"workspace_id"`
@@ -2547,6 +2574,19 @@ type WorkspaceMcpServer struct {
 	CreatedBy   pgtype.UUID        `json:"created_by"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WorkspaceServiceToken struct {
+	ID          pgtype.UUID        `json:"id"`
+	WorkspaceID pgtype.UUID        `json:"workspace_id"`
+	Name        string             `json:"name"`
+	Scopes      []string           `json:"scopes"`
+	TokenHash   string             `json:"token_hash"`
+	TokenPrefix string             `json:"token_prefix"`
+	CreatedBy   pgtype.UUID        `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt  pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt   pgtype.Timestamptz `json:"revoked_at"`
 }
 
 type WorkspaceShareLink struct {

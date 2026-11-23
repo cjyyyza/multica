@@ -30,7 +30,8 @@ func RefreshCloudFrontCookies(signer *auth.CloudFrontSigner) func(http.Handler) 
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isCookielessClient(r) {
+			// Workspace service tokens have no CDN scope, even when acting for a member.
+			if _, serviceToken := ServiceTokenFromContext(r.Context()); serviceToken || isCookielessClient(r) {
 				next.ServeHTTP(w, r)
 				return
 			}

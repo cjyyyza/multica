@@ -24,6 +24,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/attribution"
 	"github.com/multica-ai/multica/server/internal/logger"
 	obsmetrics "github.com/multica-ai/multica/server/internal/metrics"
+	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/internal/runtimeapps"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/util"
@@ -1277,6 +1278,7 @@ func (h *Handler) ListAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	alwaysRedact := workspaceAlwaysRedactSecrets(ws.Settings)
+	_, serviceToken := middleware.ServiceTokenFromContext(r.Context())
 
 	// Resolve the request actor once. Agents bypass the view gate to preserve
 	// A2A collaboration; members see a private agent only when they own it or
@@ -1313,7 +1315,7 @@ func (h *Handler) ListAgents(w http.ResponseWriter, r *http.Request) {
 		// agent running under an owner's daemon could read other agents'
 		// MCP configs (which routinely embed third-party API tokens) — the
 		// same lateral-movement vector MUL-2600 closed for custom_env.
-		if actorType == "agent" || alwaysRedact || !canViewAgentSecrets(a, userID, member.Role) {
+		if serviceToken || actorType == "agent" || alwaysRedact || !canViewAgentSecrets(a, userID, member.Role) {
 			redactMcpConfig(&resp)
 		}
 		// composio_toolkit_allowlist is owner-only — not because the slugs

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/testutil"
@@ -152,6 +153,9 @@ func TestBlockRequirementValidatesTargetTaskAndRevision(t *testing.T) {
 	taskID := newRequirementBlockTask(t, f)
 	other := dbfx.User(t, "Requirement block nonparticipant", "block-nonparticipant-97002@example.test")
 	dbfx.Member(t, testWorkspaceID, other, "member")
+	viewer := dbfx.User(t, "Requirement block viewer", "block-viewer-97002@example.test")
+	dbfx.Member(t, testWorkspaceID, viewer, "member")
+	dbfx.Insert(t, "requirement_participant", testutil.Cols{"workspace_id": testWorkspaceID, "requirement_id": f.Detail.ID, "user_id": viewer, "role": "viewer"})
 	for _, tc := range []struct {
 		name       string
 		taskID     string
@@ -161,6 +165,7 @@ func TestBlockRequirementValidatesTargetTaskAndRevision(t *testing.T) {
 		wantCode   string
 	}{
 		{name: "nonparticipant target", taskID: taskID, targetID: other, revision: f.Issue.Revision, wantStatus: http.StatusForbidden, wantCode: service.RequirementTargetNotParticipant},
+		{name: "participant cannot invoke private agent", taskID: taskID, targetID: viewer, revision: f.Issue.Revision, wantStatus: http.StatusForbidden, wantCode: service.RequirementTargetCannotInvokeAgent},
 		{name: "not current execute task", taskID: f.InitialTaskID, targetID: testUserID, revision: f.Issue.Revision, wantStatus: http.StatusForbidden, wantCode: service.RequirementTaskScopeCode},
 		{name: "stale issue revision", taskID: taskID, targetID: testUserID, revision: f.Issue.Revision - 1, wantStatus: http.StatusConflict, wantCode: "revision_conflict"},
 	} {
@@ -171,6 +176,69 @@ func TestBlockRequirementValidatesTargetTaskAndRevision(t *testing.T) {
 			}
 			if got := dbfx.Count(t, `SELECT count(*) FROM comment WHERE issue_id = $1`, f.Issue.ID); got != 0 {
 				t.Fatalf("invalid block wrote comments = %d", got)
+			}
+		})
+	}
+	issue, err := testHandler.Queries.GetIssue(t.Context(), f.Issue.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issue.Status != f.Issue.Status || issue.Revision != f.Issue.Revision {
+		t.Fatalf("invalid block changed issue status or revision: %s, %d", issue.Status, issue.Revision)
+	}
+}
+
+type blockWakeupQueryFailureTx struct {
+	pgx.Tx
+	queries failQueryDBTX
+}
+
+func (tx blockWakeupQueryFailureTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	return tx.queries.Query(ctx, sql, args...)
+}
+
+func (tx blockWakeupQueryFailureTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	return tx.queries.QueryRow(ctx, sql, args...)
+}
+
+func TestBlockRequirementClassifiesWakeupAuthorizationErrors(t *testing.T) {
+	enableRequirementFlowForTest(t)
+	if testPool == nil {
+		t.Skip("database not available")
+	}
+	f := newRequirementBlockFixture(t, "97004")
+	taskID := newRequirementBlockTask(t, f)
+	viewer := dbfx.User(t, "Shared agent viewer", "block-shared-viewer-97004@example.test")
+	dbfx.Member(t, testWorkspaceID, viewer, "member")
+	dbfx.Insert(t, "requirement_participant", testutil.Cols{"workspace_id": testWorkspaceID, "requirement_id": f.Detail.ID, "user_id": viewer, "role": "viewer"})
+	dbfx.Exec(t, "UPDATE agent SET permission_mode = 'public_to' WHERE id = $1", f.AgentID)
+	dbfx.Insert(t, "agent_invocation_target", testutil.Cols{"agent_id": f.AgentID, "target_type": "member", "target_id": viewer, "created_by": testUserID})
+
+	for _, tc := range []struct {
+		name   string
+		query  string
+		err    error
+		status int
+		code   string
+	}{
+		{"agent read timed out", "name: GetAgentInWorkspace :", context.DeadlineExceeded, http.StatusInternalServerError, ""},
+		{"grant read timed out", "name: ListAgentInvocationTargets :", context.DeadlineExceeded, http.StatusInternalServerError, ""},
+		{"agent unavailable", "name: GetAgentInWorkspace :", pgx.ErrNoRows, http.StatusForbidden, "requirement_forbidden"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := *testHandler
+			h.TxStarter = privacyBeginHook(func(ctx context.Context) (pgx.Tx, error) {
+				tx, err := testPool.Begin(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return blockWakeupQueryFailureTx{Tx: tx, queries: failQueryDBTX{DBTX: tx, failOn: tc.query, err: tc.err}}, nil
+			})
+			req := requirementBlockRequest(f, taskID, "Can you review?", viewer, f.Issue.Revision, "block-wakeup-error")
+			response := testutil.Call(t, h.BlockRequirement, req).Want(tc.status)
+			code, _ := response.Map()["code"].(string)
+			if code != tc.code {
+				t.Fatalf("error code = %q, want %q", code, tc.code)
 			}
 		})
 	}

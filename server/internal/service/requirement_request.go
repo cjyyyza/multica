@@ -20,12 +20,14 @@ import (
 const requirementRequestRoute = "POST /api/workspaces/{id}/requirement-requests"
 
 type CreateNativeRequirementRequest struct {
-	ExternalRef  string                        `json:"externalRef"`
-	Idea         string                        `json:"idea"`
-	AgentID      string                        `json:"agentId,omitempty"`
-	SquadID      string                        `json:"squadId,omitempty"`
-	ProjectID    *string                       `json:"projectId"`
-	Participants []RequirementParticipantInput `json:"participants"`
+	// The authenticated integration owns external delivery for the lifetime of the requirement.
+	NotificationsManagedExternally bool                          `json:"-"`
+	ExternalRef                    string                        `json:"externalRef"`
+	Idea                           string                        `json:"idea"`
+	AgentID                        string                        `json:"agentId,omitempty"`
+	SquadID                        string                        `json:"squadId,omitempty"`
+	ProjectID                      *string                       `json:"projectId"`
+	Participants                   []RequirementParticipantInput `json:"participants"`
 }
 
 func requirementRequestAgent(ctx context.Context, q *db.Queries, actor RequirementActor, input CreateNativeRequirementRequest) (db.Agent, error) {
@@ -154,6 +156,7 @@ func (s *RequirementService) CreateNativeRequirement(ctx context.Context, actor 
 		row, err := q.CreateRequirement(ctx, db.CreateRequirementParams{
 			WorkspaceID: actor.WorkspaceID, SourceHost: requirementDelegationSourceHost, ExternalID: input.ExternalRef,
 			SourceSnapshot: raw, SourceDigest: hex.EncodeToString(digest[:]), RequesterID: actor.UserID, AgentID: agent.ID, ProjectID: projectID,
+			NotificationsManagedExternally: input.NotificationsManagedExternally,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			conflict := newRequirementError(http.StatusConflict, "requirement_source_already_exists", "a requirement already exists for this externalRef")

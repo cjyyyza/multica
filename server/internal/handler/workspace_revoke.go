@@ -150,6 +150,29 @@ func (h *Handler) revokeAndRemoveMember(ctx context.Context, workspaceID, userID
 		return empty, err
 	}
 
+	// Generic workspace external identity bindings carry no FK (repo rule).
+	// Remove this member's external identities and invalidate any unredeemed
+	// bind tokens for those external subjects in the same transaction.
+	deletedIdentities, err := qtx.DeleteWorkspaceExternalIdentitiesByWorkspaceAndUser(ctx, db.DeleteWorkspaceExternalIdentitiesByWorkspaceAndUserParams{
+		WorkspaceID: workspaceID,
+		UserID:      userID,
+	})
+	if err != nil {
+		return empty, err
+	}
+	for _, identity := range deletedIdentities {
+		if !identity.ExternalID.Valid {
+			continue
+		}
+		if _, invErr := qtx.InvalidateUnredeemedExternalIdentityBindTokensBySubject(ctx, db.InvalidateUnredeemedExternalIdentityBindTokensBySubjectParams{
+			WorkspaceID: workspaceID,
+			Provider:    identity.Provider,
+			ExternalID:  identity.ExternalID.String,
+		}); invErr != nil {
+			return empty, invErr
+		}
+	}
+
 	// agent_invocation_target carries member-target grants with NO database FK
 	// (MUL-3963 keeps the new table FK-free, matching the MUL-3515 channel
 	// generalization). Prune this leaving member's grants in the same tx as the

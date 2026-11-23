@@ -13,9 +13,14 @@ import (
 
 func createNativeRequirementForTest(t *testing.T, input service.CreateNativeRequirementRequest, key string) service.RequirementDetail {
 	t.Helper()
+	return createNativeRequirementFromRequest(t, testHandler.CreateNativeRequirement, requirementRequest(testUserID, http.MethodPost,
+		"/api/workspaces/"+testWorkspaceID+"/requirement-requests", input, key, "id", testWorkspaceID))
+}
+
+func createNativeRequirementFromRequest(t *testing.T, handler http.HandlerFunc, req *http.Request) service.RequirementDetail {
+	t.Helper()
 	var detail service.RequirementDetail
-	testutil.Call(t, testHandler.CreateNativeRequirement, requirementRequest(testUserID, http.MethodPost,
-		"/api/workspaces/"+testWorkspaceID+"/requirement-requests", input, key, "id", testWorkspaceID)).Want(http.StatusCreated).JSON(&detail)
+	testutil.Call(t, handler, req).Want(http.StatusCreated).JSON(&detail)
 	registerRequirementCleanup(t, detail.ID)
 	if detail.ChatSessionID != nil {
 		registerRequirementChatCleanup(t, *detail.ChatSessionID)

@@ -119,7 +119,7 @@ func (q *Queries) ListPopoBindingsForMember(ctx context.Context, arg ListPopoBin
 }
 
 const listRequirementsForPopoMember = `-- name: ListRequirementsForPopoMember :many
-SELECT r.id, r.workspace_id, r.source_host, r.external_id, r.source_url, r.source_snapshot, r.source_digest, r.source_lock_version, r.requester_id, r.agent_id, r.project_id, r.chat_session_id, r.issue_id, r.intake_operation_id, r.intake_state, r.revision, r.cancelled_at, r.cancel_reason, r.last_error, r.created_at, r.updated_at FROM requirement r
+SELECT r.id, r.workspace_id, r.source_host, r.external_id, r.source_url, r.source_snapshot, r.source_digest, r.source_lock_version, r.requester_id, r.agent_id, r.project_id, r.chat_session_id, r.issue_id, r.intake_operation_id, r.intake_state, r.revision, r.cancelled_at, r.cancel_reason, r.last_error, r.created_at, r.updated_at, r.notifications_managed_externally FROM requirement r
 WHERE r.workspace_id = $1 AND r.agent_id = $2
   AND EXISTS (
       SELECT 1 FROM requirement_participant p
@@ -166,6 +166,7 @@ func (q *Queries) ListRequirementsForPopoMember(ctx context.Context, arg ListReq
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NotificationsManagedExternally,
 		); err != nil {
 			return nil, err
 		}

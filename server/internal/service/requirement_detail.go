@@ -195,14 +195,11 @@ func requirementProjection(ctx context.Context, q *db.Queries, row db.Requiremen
 		}
 		category = status.Category
 	}
-	state, ok := RequirementStateForIssue(issue.Status, category)
-	if !ok {
-		return requirementView{}, fmt.Errorf("unknown requirement issue status %q", issue.Status)
+	state, err := CurrentRequirementState(row.IntakeState, issue.Status, category, true, row.CancelledAt.Valid)
+	if err != nil {
+		return requirementView{}, err
 	}
 	projection.State = state
-	if row.CancelledAt.Valid {
-		projection.State = "cancelled"
-	}
 	return projection, nil
 }
 
@@ -319,6 +316,9 @@ func (s *RequirementService) requirementPermissions(ctx context.Context, q *db.Q
 	permissions.CanReject = permissions.CanAccept
 	permissions.CanCancel = permissions.CanRead && requesterOrApprover && !terminal
 	permissions.CanReconcile = permissions.CanRead && roles["approver"]
+	if row.SourceHost == requirementDelegationSourceHost {
+		permissions.CanReconcile = false
+	}
 
 	// Open and approve are impossible once the issue exists or the requirement
 	// is cancelled, so skip their agent, project and source checks entirely.

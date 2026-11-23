@@ -43,13 +43,17 @@ const errTaskTokenWorkspaceMismatch = "task token is bound to a different worksp
 //   - 403 selector resolves to a different workspace than the token's
 //   - 500 slug lookup failed for a reason other than "not found"
 func checkTaskTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queries *db.Queries, boundWorkspaceID string) bool {
+	return checkBoundTokenWorkspaceTarget(w, r, queries, boundWorkspaceID, errTaskTokenWorkspaceMismatch)
+}
+
+func checkBoundTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queries *db.Queries, boundWorkspaceID, mismatchMsg string) bool {
 	// r.URL.Query() silently drops pairs it cannot decode (bad percent
 	// escapes, unencoded ';'), so `workspace_slug=ws-b%zz` would look like
 	// "no selector" and fall through to the bound workspace. Parse strictly
 	// and refuse anything we cannot read in full.
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
-		slog.Warn("auth: task token request has malformed query string",
+		slog.Warn("auth: bound token request has malformed query string",
 			"path", r.URL.Path,
 			"method", r.Method,
 			"bound_workspace_id", boundWorkspaceID,
@@ -60,7 +64,7 @@ func checkTaskTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queri
 	}
 
 	reject := func(status int, msg, selector, value string) bool {
-		slog.Warn("auth: task token workspace selector rejected",
+		slog.Warn("auth: bound token workspace selector rejected",
 			"path", r.URL.Path,
 			"method", r.Method,
 			"selector", selector,
@@ -91,7 +95,7 @@ func checkTaskTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queri
 				return reject(http.StatusBadRequest, "invalid workspace_id", sel.name, v)
 			}
 			if util.UUIDToString(parsed) != boundWorkspaceID {
-				return reject(http.StatusForbidden, errTaskTokenWorkspaceMismatch, sel.name, v)
+				return reject(http.StatusForbidden, mismatchMsg, sel.name, v)
 			}
 		}
 	}
@@ -118,7 +122,7 @@ func checkTaskTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queri
 					if errors.Is(err, pgx.ErrNoRows) {
 						return reject(http.StatusNotFound, "workspace not found", sel.name, slug)
 					}
-					slog.Error("auth: task token workspace slug lookup failed", "path", r.URL.Path, "error", err)
+					slog.Error("auth: bound token workspace slug lookup failed", "path", r.URL.Path, "error", err)
 					writeError(w, http.StatusInternalServerError, "failed to resolve workspace")
 					return true
 				}
@@ -126,7 +130,7 @@ func checkTaskTokenWorkspaceTarget(w http.ResponseWriter, r *http.Request, queri
 				resolved[slug] = id
 			}
 			if id != boundWorkspaceID {
-				return reject(http.StatusForbidden, errTaskTokenWorkspaceMismatch, sel.name, slug)
+				return reject(http.StatusForbidden, mismatchMsg, sel.name, slug)
 			}
 		}
 	}

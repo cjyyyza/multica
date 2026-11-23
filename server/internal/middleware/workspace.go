@@ -16,7 +16,12 @@ type contextKey int
 const (
 	ctxKeyWorkspaceID contextKey = iota
 	ctxKeyMember
+	ctxKeyServiceToken
 )
+
+func isAuthoritativeWorkspaceActorSource(actorSource string) bool {
+	return actorSource == "task_token" || actorSource == ActorSourceServiceToken
+}
 
 // MemberFromContext returns the workspace member injected by the workspace middleware.
 func MemberFromContext(ctx context.Context) (db.Member, bool) {
@@ -66,15 +71,10 @@ var errWorkspaceNotFound = errors.New("workspace not found")
 // internal resolver instead — this helper collapses both cases to "" for
 // simpler handler-level checks.
 func ResolveWorkspaceIDFromRequest(r *http.Request, queries *db.Queries) string {
-	// A mat_ task token is bound to exactly one workspace by the token
-	// row. Auth middleware writes that workspace into X-Workspace-ID
-	// after stripping any client-supplied X-Actor-Source. Any other
-	// workspace identifier on the request (slug header/query, ID
-	// query, URL param) is the agent trying to widen its blast
-	// radius — ignore it. Explicit selectors that conflict with the
-	// binding were already rejected by Auth (checkTaskTokenWorkspaceTarget,
-	// GitHub #9403); this branch is the backstop.
-	if r.Header.Get("X-Actor-Source") == "task_token" {
+	// A mat_ task token or mst_ service token is bound to exactly one workspace
+	// by the token row. Auth middleware writes that workspace into
+	// X-Workspace-ID after stripping any client-supplied X-Actor-Source.
+	if isAuthoritativeWorkspaceActorSource(r.Header.Get("X-Actor-Source")) {
 		return r.Header.Get("X-Workspace-ID")
 	}
 	if id := WorkspaceIDFromContext(r.Context()); id != "" {
@@ -114,11 +114,9 @@ type workspaceResolver func(r *http.Request) (string, error)
 // TODO: cache slug→UUID lookup (slug is immutable, safe to cache with short TTL)
 func resolveWorkspaceUUID(queries *db.Queries) workspaceResolver {
 	return func(r *http.Request) (string, error) {
-		// Task-token-authenticated requests must operate on the
-		// token's bound workspace. The auth middleware wrote that ID
-		// into X-Workspace-ID; nothing the agent can put on the wire
-		// (slug header/query, id query, URL param) can override it.
-		if r.Header.Get("X-Actor-Source") == "task_token" {
+		// Workspace-bound token requests (mat_ task token, mst_ service token)
+		// must operate on the token's bound workspace.
+		if isAuthoritativeWorkspaceActorSource(r.Header.Get("X-Actor-Source")) {
 			id := r.Header.Get("X-Workspace-ID")
 			if id == "" {
 				return "", errWorkspaceNotFound
@@ -213,10 +211,14 @@ func buildMiddleware(queries *db.Queries, resolve workspaceResolver, roles []str
 			// allowed to operate on a workspace other than the one
 			// stamped into its task token. This is the catch-all
 			// behind resolveWorkspaceUUID's earlier check. MUL-2600.
-			if r.Header.Get("X-Actor-Source") == "task_token" {
+			if actorSource := r.Header.Get("X-Actor-Source"); isAuthoritativeWorkspaceActorSource(actorSource) {
 				bound := r.Header.Get("X-Workspace-ID")
 				if bound == "" || workspaceID != bound {
-					writeError(w, http.StatusForbidden, "task token is bound to a different workspace")
+					if actorSource == ActorSourceServiceToken {
+						writeError(w, http.StatusForbidden, errServiceTokenWorkspaceMismatch)
+					} else {
+						writeError(w, http.StatusForbidden, errTaskTokenWorkspaceMismatch)
+					}
 					return
 				}
 			}

@@ -196,9 +196,12 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"issue_environment_config":           workspaceDelete,
 	"workspace_app_setting":              workspaceDelete,
 	"app_tool_class_override":            workspaceDelete,
-	"workspace":                          workspaceDelete,
-	"workspace_invitation":               workspaceDelete,
-	"workspace_share_link":               workspaceDelete,
+	"workspace":                              workspaceDelete,
+	"workspace_external_identity":            workspaceDelete,
+	"workspace_external_identity_bind_token": workspaceDelete,
+	"workspace_invitation":                   workspaceDelete,
+	"workspace_service_token":                workspaceDelete,
+	"workspace_share_link":                   workspaceDelete,
 }
 
 func TestWorkspaceDeletionManifestCoversPublicSchema(t *testing.T) {

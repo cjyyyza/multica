@@ -29,16 +29,10 @@ type RequirementSummary struct {
 }
 
 func RequirementSummaryForRow(row db.ListRequirementsForParticipantRow) (RequirementSummary, error) {
-	state := row.IntakeState
-	if row.IssueID.Valid && !row.IssueDeleted {
-		var ok bool
-		state, ok = RequirementStateForIssue(row.IssueStatus, row.IssueStatusCategory)
-		if !ok {
-			return RequirementSummary{}, fmt.Errorf("unknown requirement issue status %q", row.IssueStatus)
-		}
-	}
-	if row.CancelledAt.Valid || row.IssueDeleted {
-		state = "cancelled"
+	state, err := CurrentRequirementState(row.IntakeState, row.IssueStatus, row.IssueStatusCategory,
+		row.IssueID.Valid && !row.IssueDeleted, row.CancelledAt.Valid || row.IssueDeleted)
+	if err != nil {
+		return RequirementSummary{}, err
 	}
 	return RequirementSummary{
 		ID: util.UUIDToString(row.ID), WorkspaceID: util.UUIDToString(row.WorkspaceID), Revision: row.Revision,
@@ -49,4 +43,20 @@ func RequirementSummaryForRow(row db.ListRequirementsForParticipantRow) (Require
 		IssueID: requirementUUIDPtr(row.IssueID), IssueDeleted: row.IssueDeleted,
 		CreatedAt: requirementTime(row.CreatedAt), UpdatedAt: requirementTime(row.UpdatedAt),
 	}, nil
+}
+
+// CurrentRequirementState projects a joined issue and its workspace status for read APIs.
+func CurrentRequirementState(intakeState, issueStatus, category string, hasIssue, cancelled bool) (string, error) {
+	state := intakeState
+	if hasIssue {
+		var ok bool
+		state, ok = RequirementStateForIssue(issueStatus, category)
+		if !ok {
+			return "", fmt.Errorf("unknown requirement issue status %q", issueStatus)
+		}
+	}
+	if cancelled {
+		return "cancelled", nil
+	}
+	return state, nil
 }

@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	RequirementTaskScopeCode        = "requirement_task_scope"
-	RequirementTargetNotParticipant = "requirement_target_not_participant"
-	RequirementBlockTransitionCode  = "requirement_block_transition_forbidden"
+	RequirementTaskScopeCode           = "requirement_task_scope"
+	RequirementTargetNotParticipant    = "requirement_target_not_participant"
+	RequirementTargetCannotInvokeAgent = "requirement_target_cannot_invoke_agent"
+	RequirementBlockTransitionCode     = "requirement_block_transition_forbidden"
 )
 
 type BlockRequirementRequest struct {
@@ -101,6 +102,12 @@ func (s *RequirementService) BlockRequirement(ctx context.Context, actor Require
 			Kind: "event", Mode: "once", EventTypes: []string{"comment.created"},
 			FilterActorType: "member", FilterActorID: util.UUIDToString(target), ParentCommentID: util.UUIDToString(created.ID),
 		}, nil, &activities)
+		if errors.Is(err, errWakeupAgentInvocationDenied) {
+			return RequirementActionResponse{}, newRequirementError(http.StatusForbidden, RequirementTargetCannotInvokeAgent, "the target participant cannot resume this agent. Choose a participant who can invoke it or review the agent's sharing settings.")
+		}
+		if errors.Is(err, ErrWakeupForbidden) {
+			return RequirementActionResponse{}, requirementForbidden()
+		}
 		if err != nil {
 			return RequirementActionResponse{}, fmt.Errorf("create requirement question wakeup: %w", err)
 		}

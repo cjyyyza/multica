@@ -155,6 +155,9 @@ func (s *RequirementService) appendRequirementOutboxWithOptions(ctx context.Cont
 // appendRequirementOutboxWithOptions needs no service state, so callers that
 // only hold queries can record deliveries without a service allocation.
 func appendRequirementOutboxWithOptions(ctx context.Context, q *db.Queries, row db.Requirement, event db.RequirementEvent, kind string, options RequirementOutboxOptions) error {
+	if event.NotificationsManagedExternally {
+		return nil
+	}
 	switch kind {
 	case "requirement_draft", "requirement_status", "requirement_review", "requirement_blocked":
 	default:

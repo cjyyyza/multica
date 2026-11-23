@@ -863,6 +863,15 @@ deleted_pins AS (
 deleted_daemon_tokens AS (
     DELETE FROM daemon_token WHERE daemon_token.workspace_id = $1
 ),
+deleted_workspace_service_tokens AS (
+    DELETE FROM workspace_service_token WHERE workspace_service_token.workspace_id = $1
+),
+deleted_workspace_external_identity_bind_tokens AS (
+    DELETE FROM workspace_external_identity_bind_token WHERE workspace_external_identity_bind_token.workspace_id = $1
+),
+deleted_workspace_external_identities AS (
+    DELETE FROM workspace_external_identity WHERE workspace_external_identity.workspace_id = $1
+),
 detached_feedback AS (
     UPDATE feedback
     SET workspace_id = NULL

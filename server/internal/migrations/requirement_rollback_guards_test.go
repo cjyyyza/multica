@@ -2,11 +2,61 @@ package migrations
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestRequirementNotificationOwnershipUpgradeAndRollback(t *testing.T) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		t.Skip("integration test requires Postgres at DATABASE_URL")
+	}
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `CREATE TEMP TABLE requirement (id int PRIMARY KEY);
+		CREATE TEMP TABLE requirement_event (id int PRIMARY KEY);
+		INSERT INTO requirement VALUES (1); INSERT INTO requirement_event VALUES (1)`); err != nil {
+		t.Fatal(err)
+	}
+	up := readMigrationFile(t, "9111_requirement_external_notification_owner.up.sql")
+	down := readMigrationFile(t, "9111_requirement_external_notification_owner.down.sql")
+	if _, err := conn.Exec(ctx, up); err != nil {
+		t.Fatal(err)
+	}
+	var external bool
+	if err := conn.QueryRow(ctx, "SELECT notifications_managed_externally FROM requirement WHERE id=1").Scan(&external); err != nil || external {
+		t.Fatalf("existing delivery owner changed: external=%v err=%v", external, err)
+	}
+	if err := conn.QueryRow(ctx, "SELECT notifications_managed_externally FROM requirement_event WHERE id=1").Scan(&external); err != nil || external {
+		t.Fatalf("historical event changed delivery owner: external=%v err=%v", external, err)
+	}
+	if _, err := conn.Exec(ctx, "INSERT INTO requirement_event VALUES (2, true)"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.Exec(ctx, down)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "P0001" {
+		t.Fatalf("expected rollback to protect the external sender, got %v", err)
+	}
+	if _, err := conn.Exec(ctx, "DELETE FROM requirement_event WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, down); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, up); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestRequirementRollbackGuardsRejectNewWrites(t *testing.T) {
 	dbURL := os.Getenv("DATABASE_URL")
