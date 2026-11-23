@@ -600,7 +600,8 @@
       "channels": "Mensajería",
       "code": "Código",
       "workflows": "Flujos de trabajo",
-      "voice_input": "Entrada de voz"
+      "voice_input": "Entrada de voz",
+      "service_tokens": "Tokens de servicio"
     },
     "groups": {
       "personal": "Personal",
@@ -2179,5 +2180,47 @@
     "cancel": "Cancelar",
     "toast_joined": "Te uniste a {{title}}",
     "toast_failed": "No se pudo unir al proyecto."
+  },
+  "service_tokens": {
+    "scopes_label": "Permisos (selecciona al menos uno)",
+    "scopes": {
+      "bind_identities": "Crear enlaces para vincular identidades",
+      "read_identities": "Consultar identidades vinculadas",
+      "read_agents": "Ver agentes y squads",
+      "read_requirements": "Leer requisitos en nombre de un miembro vinculado",
+      "create_requirements": "Crear requisitos en nombre de un miembro vinculado",
+      "read_events": "Leer eventos de requisitos del espacio de trabajo"
+    },
+    "copied": "Token copiado",
+    "copy_failed": "No se pudo copiar el token. Selecciónalo y cópialo manualmente.",
+    "title": "Tokens de servicio e identidades externas",
+    "tokens_section_title": "Tokens de servicio del espacio de trabajo",
+    "tokens_section_description": "Credenciales con ámbito limitado (mst_) para bots externos e integraciones.",
+    "name_label": "Nombre del token",
+    "name_placeholder": "ej. POPO work partner",
+    "create": "Crear token",
+    "creating": "Creando...",
+    "loading": "Cargando...",
+    "empty": "Aún no hay tokens de servicio.",
+    "status_active": "Activo",
+    "status_revoked": "Revocado",
+    "revoke": "Revocar",
+    "created_title": "Token de servicio creado",
+    "created_warning": "Copia este token ahora. No podrás volver a verlo.",
+    "done": "Listo",
+    "revoke_title": "¿Revocar token de servicio?",
+    "revoke_description": "Los servicios externos que usen este token perderán acceso inmediatamente.",
+    "cancel": "Cancelar",
+    "identities_section_title": "Mis identidades externas",
+    "identities_section_description": "Cuentas externas vinculadas a tu membresía en este espacio de trabajo.",
+    "identities_empty": "No hay identidades externas vinculadas.",
+    "unbind": "Desvincular",
+    "unbind_title": "¿Desvincular identidad externa?",
+    "unbind_description": "Las integraciones externas ya no podrán actuar en tu nombre con esta identidad.",
+    "toast_create_failed": "No se pudo crear el token de servicio",
+    "toast_revoked": "Token de servicio revocado",
+    "toast_revoke_failed": "No se pudo revocar el token de servicio",
+    "toast_unbound": "Identidad externa desvinculada",
+    "toast_unbind_failed": "No se pudo desvincular la identidad externa"
   }
 }

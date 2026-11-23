@@ -594,7 +594,8 @@
       "channels": "메신저",
       "apps": "연결된 앱",
       "workflows": "워크플로",
-      "voice_input": "음성 입력"
+      "voice_input": "음성 입력",
+      "service_tokens": "서비스 토큰"
     },
     "groups": {
       "personal": "개인",
@@ -2158,5 +2159,47 @@
     "cancel": "취소",
     "toast_joined": "{{title}}에 참여했습니다",
     "toast_failed": "프로젝트에 참여하지 못했습니다."
+  },
+  "service_tokens": {
+    "scopes_label": "권한(하나 이상 선택)",
+    "scopes": {
+      "bind_identities": "외부 ID 연결 링크 생성",
+      "read_identities": "연결된 외부 ID 조회",
+      "read_agents": "에이전트 및 스쿼드 목록 조회",
+      "read_requirements": "연결된 멤버를 대신해 요구 사항 조회",
+      "create_requirements": "연결된 멤버를 대신해 요구 사항 생성",
+      "read_events": "워크스페이스의 요구 사항 이벤트 조회"
+    },
+    "copied": "토큰을 복사했습니다",
+    "copy_failed": "복사할 수 없습니다. 토큰을 선택해 직접 복사하세요.",
+    "title": "서비스 토큰 및 외부 ID",
+    "tokens_section_title": "워크스페이스 서비스 토큰",
+    "tokens_section_description": "외부 봇, 워크파트너, 연동 서비스를 위한 범위 제한 워크스페이스 자격 증명(mst_)입니다.",
+    "name_label": "토큰 이름",
+    "name_placeholder": "예: POPO 워크파트너",
+    "create": "토큰 생성",
+    "creating": "생성 중...",
+    "loading": "불러오는 중...",
+    "empty": "아직 서비스 토큰이 없습니다.",
+    "status_active": "활성",
+    "status_revoked": "폐기됨",
+    "revoke": "폐기",
+    "created_title": "서비스 토큰 생성됨",
+    "created_warning": "지금 토큰을 복사해 두세요. 창을 닫으면 다시 확인할 수 없습니다.",
+    "done": "완료",
+    "revoke_title": "서비스 토큰을 폐기할까요?",
+    "revoke_description": "이 토큰을 사용하는 외부 서비스는 즉시 접근이 차단되며 미사용 연결 링크도 무효화됩니다.",
+    "cancel": "취소",
+    "identities_section_title": "내 외부 ID 연결",
+    "identities_section_description": "이 워크스페이스의 Multica 계정에 연결된 외부 계정입니다.",
+    "identities_empty": "연결된 외부 ID가 없습니다.",
+    "unbind": "연결 해제",
+    "unbind_title": "외부 ID 연결을 해제할까요?",
+    "unbind_description": "연결을 해제하면 다시 연결할 때까지 외부 서비스가 사용자를 대신해 요청할 수 없습니다.",
+    "toast_create_failed": "서비스 토큰 생성 실패",
+    "toast_revoked": "서비스 토큰이 폐기되었습니다",
+    "toast_revoke_failed": "서비스 토큰 폐기 실패",
+    "toast_unbound": "외부 ID 연결이 해제되었습니다",
+    "toast_unbind_failed": "외부 ID 연결 해제 실패"
   }
 }

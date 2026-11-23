@@ -271,11 +271,8 @@ describe("runtimeRewriteDestination", () => {
     ).toBe("http://backend:8080/api/avatars/signature/a.png");
   });
 
-  it("does not rewrite frontend auth callback pages", () => {
-    expect(runtimeRewriteDestination("/auth/callback", {})).toBeUndefined();
-    expect(
-      runtimeRewriteDestination("/auth/hg-sso/callback", {}),
-    ).toBeUndefined();
+  it.each(["/auth/bind", "/auth/bind/", "/auth/callback", "/auth/hg-sso/callback"])("keeps %s on the frontend with a runtime upstream", (path) => {
+    expect(runtimeRewriteDestination(path, { REMOTE_API_URL: "http://backend:8080" })).toBeUndefined();
   });
 
   it("maps docs paths to the runtime docs origin", () => {

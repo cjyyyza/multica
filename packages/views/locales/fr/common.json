@@ -150,5 +150,25 @@
   },
   "navigation": {
     "open_in_new_tab": "Ouvrir dans un nouvel onglet"
+  },
+  "external_identity_bind": {
+    "page_title": "Associer un compte externe",
+    "loading": "Vérification du lien...",
+    "needs_auth": "Connectez-vous à Multica pour vérifier et confirmer cette association.",
+    "sign_in": "Se connecter",
+    "workspace_label": "Espace de travail",
+    "provider_label": "Fournisseur",
+    "external_id_label": "Identifiant externe",
+    "multica_account_label": "Compte Multica",
+    "confirm": "Confirmer l'association",
+    "confirming": "Association...",
+    "done_title": "Compte associé",
+    "done_description": "{{provider}} ({{externalId}}) est associé à votre compte Multica dans {{workspace}}. Vous pouvez retourner dans votre application externe.",
+    "error_title": "Impossible de finaliser l'association",
+    "error_missing_token": "Le jeton est absent de ce lien. Demandez un nouveau lien depuis l'application externe.",
+    "error_expired": "Ce lien est invalide, expiré ou déjà utilisé. Demandez un nouveau lien.",
+    "error_conflict": "Cette identité externe ou votre compte Multica est déjà associé dans cet espace de travail. Dissociez d'abord le lien existant dans les paramètres.",
+    "error_not_member": "Votre compte Multica actuel n'est pas membre de cet espace de travail.",
+    "error_unknown": "Une erreur s'est produite. Réessayez ou contactez un administrateur."
   }
 }

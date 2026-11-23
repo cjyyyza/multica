@@ -150,5 +150,25 @@
   },
   "navigation": {
     "open_in_new_tab": "在新标签页打开"
+  },
+  "external_identity_bind": {
+    "page_title": "绑定外部账号",
+    "loading": "正在校验链接...",
+    "needs_auth": "请先登录 Multica，核对工作区和双方账号后再确认绑定。",
+    "sign_in": "登录",
+    "workspace_label": "工作区",
+    "provider_label": "外部平台",
+    "external_id_label": "外部账号",
+    "multica_account_label": "当前 Multica 账号",
+    "confirm": "确认绑定",
+    "confirming": "正在绑定...",
+    "done_title": "绑定成功",
+    "done_description": "已将 {{provider}}（{{externalId}}）绑定到工作区「{{workspace}}」下的当前 Multica 账号。你可以返回外部应用继续操作。",
+    "error_title": "无法完成绑定",
+    "error_missing_token": "链接缺少绑定凭证，请在外部应用重新获取。",
+    "error_expired": "该绑定链接无效、已过期或已使用，请重新获取。",
+    "error_conflict": "该外部账号或你的 Multica 账号在当前工作区已存在绑定，请先在工作区设置中解除原绑定。",
+    "error_not_member": "当前登录的 Multica 账号不是该工作区成员。",
+    "error_unknown": "绑定失败，请稍后重试或联系工作区管理员。"
   }
 }

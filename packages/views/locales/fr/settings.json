@@ -600,7 +600,8 @@
       "channels": "Messagerie",
       "apps": "Applications connectées",
       "workflows": "Workflows",
-      "voice_input": "Saisie vocale"
+      "voice_input": "Saisie vocale",
+      "service_tokens": "Jetons de service"
     },
     "groups": {
       "personal": "Personnel",
@@ -2179,5 +2180,47 @@
     "cancel": "Annuler",
     "toast_joined": "Vous avez rejoint {{title}}",
     "toast_failed": "Impossible de rejoindre le projet."
+  },
+  "service_tokens": {
+    "scopes_label": "Autorisations (au moins une)",
+    "scopes": {
+      "bind_identities": "Créer des liens d’association d’identités",
+      "read_identities": "Rechercher les identités associées",
+      "read_agents": "Lister les agents et les squads",
+      "read_requirements": "Lire les demandes au nom d’un membre associé",
+      "create_requirements": "Créer des demandes au nom d’un membre associé",
+      "read_events": "Lire les événements des demandes de l’espace de travail"
+    },
+    "copied": "Jeton copié",
+    "copy_failed": "Échec de la copie. Sélectionnez le jeton et copiez-le manuellement.",
+    "title": "Jetons de service et identités externes",
+    "tokens_section_title": "Jetons de service de l'espace",
+    "tokens_section_description": "Identifiants à portée restreinte (mst_) pour les bots externes et intégrations.",
+    "name_label": "Nom du jeton",
+    "name_placeholder": "ex. Partenaire POPO",
+    "create": "Créer un jeton",
+    "creating": "Création...",
+    "loading": "Chargement...",
+    "empty": "Aucun jeton de service pour le moment.",
+    "status_active": "Actif",
+    "status_revoked": "Révoqué",
+    "revoke": "Révoquer",
+    "created_title": "Jeton de service créé",
+    "created_warning": "Copiez ce jeton maintenant. Il ne sera plus affiché par la suite.",
+    "done": "Terminé",
+    "revoke_title": "Révoquer ce jeton de service ?",
+    "revoke_description": "Les services externes utilisant ce jeton perdront immédiatement l'accès.",
+    "cancel": "Annuler",
+    "identities_section_title": "Mes identités externes",
+    "identities_section_description": "Comptes externes associés à votre compte Multica dans cet espace.",
+    "identities_empty": "Aucune identité externe associée.",
+    "unbind": "Dissocier",
+    "unbind_title": "Dissocier l'identité externe ?",
+    "unbind_description": "Les intégrations externes ne pourront plus agir en votre nom pour cette identité.",
+    "toast_create_failed": "Échec de la création du jeton de service",
+    "toast_revoked": "Jeton de service révoqué",
+    "toast_revoke_failed": "Échec de la révocation du jeton de service",
+    "toast_unbound": "Identité externe dissociée",
+    "toast_unbind_failed": "Échec de la dissociation de l'identité externe"
   }
 }

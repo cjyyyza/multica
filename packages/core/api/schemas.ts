@@ -5012,3 +5012,89 @@ export const WorkspaceListItemSchema = WorkspaceSchema.extend({
 export const WorkspacePinnedSchema = z.object({
   pinned_at: z.iso.datetime({ offset: true }).nullable().catch(null),
 });
+
+export const WorkspaceServiceTokenSchema = z.object({
+  id: z.string(),
+  workspace_id: z.string(),
+  name: z.string().default(""),
+  scopes: z.array(z.string()).default([]).catch([]),
+  token_prefix: z.string().default(""),
+  created_by: z.string().default(""),
+  created_at: z.string().default(""),
+  last_used_at: z.string().nullable().optional().catch(null).default(null),
+  revoked_at: z.string().nullable().optional().catch(null).default(null),
+}).loose();
+
+export const ListWorkspaceServiceTokensResponseSchema = z.object({
+  tokens: z.array(WorkspaceServiceTokenSchema).default([]),
+}).loose();
+
+export const CreateWorkspaceServiceTokenResponseSchema = z.object({
+  token: z.string().default(""),
+  service_token: WorkspaceServiceTokenSchema,
+}).loose();
+
+export const ExternalIdentitySchema = z.object({
+  id: z.string(),
+  workspace_id: z.string(),
+  user_id: z.string(),
+  provider: z.string().default(""),
+  external_id: z.string().default(""),
+  bound_at: z.string().default(""),
+  updated_at: z.string().default(""),
+}).loose();
+
+export const ListMyExternalIdentitiesResponseSchema = z.object({
+  identities: z.array(ExternalIdentitySchema).default([]),
+}).loose();
+
+export const PreviewExternalIdentityBindTokenResponseSchema = z.object({
+  workspace_id: z.string().default(""),
+  workspace_name: z.string().default(""),
+  provider: z.string().default(""),
+  external_id: z.string().default(""),
+  expires_at: z.string().default(""),
+}).loose();
+
+export const EMPTY_WORKSPACE_SERVICE_TOKEN = {
+  id: "",
+  workspace_id: "",
+  name: "",
+  scopes: [] as string[],
+  token_prefix: "",
+  created_by: "",
+  created_at: "",
+  last_used_at: null as string | null,
+  revoked_at: null as string | null,
+};
+
+export const EMPTY_LIST_WORKSPACE_SERVICE_TOKENS_RESPONSE = {
+  tokens: [] as (typeof EMPTY_WORKSPACE_SERVICE_TOKEN)[],
+};
+
+export const EMPTY_CREATE_WORKSPACE_SERVICE_TOKEN_RESPONSE = {
+  token: "",
+  service_token: EMPTY_WORKSPACE_SERVICE_TOKEN,
+};
+
+export const EMPTY_EXTERNAL_IDENTITY = {
+  id: "",
+  workspace_id: "",
+  user_id: "",
+  provider: "",
+  external_id: "",
+  bound_at: "",
+  updated_at: "",
+};
+
+export const EMPTY_LIST_MY_EXTERNAL_IDENTITIES_RESPONSE = {
+  identities: [] as (typeof EMPTY_EXTERNAL_IDENTITY)[],
+};
+
+export const EMPTY_PREVIEW_EXTERNAL_IDENTITY_BIND_TOKEN_RESPONSE = {
+  workspace_id: "",
+  workspace_name: "",
+  provider: "",
+  external_id: "",
+  expires_at: "",
+};

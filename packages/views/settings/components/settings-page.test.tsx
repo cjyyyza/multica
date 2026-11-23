@@ -61,6 +61,7 @@ vi.mock("./keyboard-shortcuts-tab", stub("KeyboardShortcutsTab"));
 vi.mock("./plugins-tab", stub("PluginsTab"));
 vi.mock("./mcp-tab", stub("McpTab"));
 vi.mock("./billing-tab", stub("BillingTab"));
+vi.mock("./service-tokens-tab", stub("ServiceTokensTab"));
 
 const shell = vi.hoisted(() => ({
   appsAvailable: false,

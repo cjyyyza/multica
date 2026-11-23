@@ -150,5 +150,25 @@
   },
   "navigation": {
     "open_in_new_tab": "Open in new tab"
+  },
+  "external_identity_bind": {
+    "page_title": "Link external account",
+    "loading": "Checking link...",
+    "needs_auth": "Sign in to Multica to review and confirm this external account link.",
+    "sign_in": "Sign in",
+    "workspace_label": "Workspace",
+    "provider_label": "Provider",
+    "external_id_label": "External ID",
+    "multica_account_label": "Multica account",
+    "confirm": "Confirm link",
+    "confirming": "Linking...",
+    "done_title": "Account linked",
+    "done_description": "Linked {{provider}} ({{externalId}}) to your Multica account in {{workspace}}. You can return to your external app and try again.",
+    "error_title": "Could not complete link",
+    "error_missing_token": "This link is missing its token. Request a new link from the external app.",
+    "error_expired": "This link is invalid, expired, or already used. Request a new link and try again.",
+    "error_conflict": "This external identity or your Multica account is already linked in this workspace. Unbind the existing link in Workspace Settings first.",
+    "error_not_member": "Your current Multica account is not a member of this workspace.",
+    "error_unknown": "Something went wrong. Try again or contact your workspace admin."
   }
 }

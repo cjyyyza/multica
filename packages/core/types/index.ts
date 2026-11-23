@@ -444,3 +444,12 @@ export type {
   P4ChangelistContent,
   P4ContentRequest,
 } from "./p4";
+export type {
+  WorkspaceServiceToken,
+  ListWorkspaceServiceTokensResponse,
+  CreateWorkspaceServiceTokenRequest,
+  CreateWorkspaceServiceTokenResponse,
+  ExternalIdentity,
+  ListMyExternalIdentitiesResponse,
+  PreviewExternalIdentityBindTokenResponse,
+} from "./service-token";

@@ -58,6 +58,7 @@ import { VoiceInputTab } from "./voice-input-tab";
 import { PluginsTab } from "./plugins-tab";
 import { McpTab } from "./mcp-tab";
 import { BillingTab } from "./billing-tab";
+import { ServiceTokensTab } from "./service-tokens-tab";
 import {
   SETTINGS_ANCHOR_ATTR,
   SettingsHeaderContext,
@@ -263,6 +264,12 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
             entry("mcp", t(($) => $.page.tabs.mcp), Server, <McpTab />, {
               adminOnly: true,
             }),
+            entry(
+              "service-tokens",
+              t(($) => $.page.tabs.service_tokens),
+              KeyRound,
+              <ServiceTokensTab />,
+            ),
             ...(pluginsEnabled
               ? [
                   entry("plugins", t(($) => $.page.tabs.plugins), Blocks, <PluginsTab />, {

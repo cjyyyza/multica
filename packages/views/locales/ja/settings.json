@@ -594,7 +594,8 @@
       "channels": "メッセージング",
       "apps": "接続済みアプリ",
       "workflows": "ワークフロー",
-      "voice_input": "音声入力"
+      "voice_input": "音声入力",
+      "service_tokens": "サービストークン"
     },
     "groups": {
       "personal": "個人",
@@ -2158,5 +2159,47 @@
     "cancel": "キャンセル",
     "toast_joined": "{{title}} に参加しました",
     "toast_failed": "プロジェクトに参加できませんでした。"
+  },
+  "service_tokens": {
+    "scopes_label": "権限（1 つ以上選択）",
+    "scopes": {
+      "bind_identities": "外部 ID の連携リンクを作成",
+      "read_identities": "連携済みの外部 ID を検索",
+      "read_agents": "エージェントとスクワッドの一覧を取得",
+      "read_requirements": "連携済みメンバーに代わって要件を閲覧",
+      "create_requirements": "連携済みメンバーに代わって要件を作成",
+      "read_events": "ワークスペースの要件イベントを取得"
+    },
+    "copied": "トークンをコピーしました",
+    "copy_failed": "コピーできませんでした。トークンを選択して手動でコピーしてください。",
+    "title": "サービストークンと外部 ID",
+    "tokens_section_title": "ワークスペース サービストークン",
+    "tokens_section_description": "外部ボットやワークパートナー向けのスコープ付き認証情報（mst_）。各コンシューマーが独自のイベントカーソルとルーティングを管理できます。",
+    "name_label": "トークン名",
+    "name_placeholder": "例: POPO ワークパートナー",
+    "create": "トークンを作成",
+    "creating": "作成中...",
+    "loading": "読み込み中...",
+    "empty": "サービストークンはまだありません。",
+    "status_active": "有効",
+    "status_revoked": "失効済み",
+    "revoke": "失効させる",
+    "created_title": "サービストークンを作成しました",
+    "created_warning": "今すぐコピーして保存してください。閉じた後は再表示できません。",
+    "done": "完了",
+    "revoke_title": "サービストークンを失効させますか？",
+    "revoke_description": "このトークンを使用している外部サービスは直ちにアクセスできなくなり、未確認の連携リンクも無効化されます。",
+    "cancel": "キャンセル",
+    "identities_section_title": "連携済みの外部 ID",
+    "identities_section_description": "このワークスペースの Multica アカウントに連携されている外部アカウントです。",
+    "identities_empty": "連携済みの外部 ID はありません。",
+    "unbind": "連携解除",
+    "unbind_title": "外部 ID の連携を解除しますか？",
+    "unbind_description": "解除後、再度連携するまで外部サービスはこの ID として代理実行できなくなります。",
+    "toast_create_failed": "サービストークンの作成に失敗しました",
+    "toast_revoked": "サービストークンを失効させました",
+    "toast_revoke_failed": "サービストークンの失効に失敗しました",
+    "toast_unbound": "外部 ID の連携を解除しました",
+    "toast_unbind_failed": "外部 ID の連携解除に失敗しました"
   }
 }

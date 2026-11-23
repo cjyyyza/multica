@@ -247,11 +247,11 @@ describe("proxy runtime upstream rewrites", () => {
     }
   });
 
-  it("does not rewrite frontend auth callback pages", () => {
+  it.each(["/auth/callback", "/auth/bind?token=exbind_fixture"])("serves the frontend auth page %s", (path) => {
     const previous = process.env.REMOTE_API_URL;
     process.env.REMOTE_API_URL = "http://backend:8080";
     try {
-      const res = proxy(makeRequest("/auth/callback"));
+      const res = proxy(makeRequest(path));
 
       expect(res.status).toBe(200);
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();

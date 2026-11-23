@@ -594,7 +594,8 @@
       "channels": "訊息渠道",
       "apps": "已連線應用",
       "workflows": "工作流",
-      "voice_input": "語音輸入"
+      "voice_input": "語音輸入",
+      "service_tokens": "服務權杖"
     },
     "groups": {
       "personal": "個人",
@@ -2158,5 +2159,47 @@
     "cancel": "取消",
     "toast_joined": "已加入 {{title}}",
     "toast_failed": "加入專案失敗。"
+  },
+  "service_tokens": {
+    "scopes_label": "權限（至少選一項）",
+    "scopes": {
+      "bind_identities": "產生身分綁定連結",
+      "read_identities": "查詢已綁定的身分",
+      "read_agents": "查看 AI 代理和小隊",
+      "read_requirements": "代表已綁定成員讀取需求",
+      "create_requirements": "代表已綁定成員建立需求",
+      "read_events": "讀取工作區需求事件"
+    },
+    "copied": "已複製權杖",
+    "copy_failed": "無法複製。請選取權杖並手動複製。",
+    "title": "服務權杖與外部身分",
+    "tokens_section_title": "工作區服務權杖",
+    "tokens_section_description": "受限權限範圍的工作區憑證（mst_），供外部機器人、工作夥伴或整合服務呼叫底層 API 與拉取事件。",
+    "name_label": "權杖名稱",
+    "name_placeholder": "例如：POPO 工作夥伴",
+    "create": "建立權杖",
+    "creating": "建立中...",
+    "loading": "載入中...",
+    "empty": "尚未建立服務權杖。",
+    "status_active": "有效",
+    "status_revoked": "已撤銷",
+    "revoke": "撤銷",
+    "created_title": "服務權杖已建立",
+    "created_warning": "請立即複製並保存此權杖，關閉後將無法再次檢視明文。",
+    "done": "完成",
+    "revoke_title": "撤銷服務權杖？",
+    "revoke_description": "使用此權杖的外部服務將立即失去存取權限，由其簽發的未兌換綁定連結也會失效。",
+    "cancel": "取消",
+    "identities_section_title": "我的外部身分綁定",
+    "identities_section_description": "已綁定至目前工作區下本人 Multica 成員身分的外部帳號。",
+    "identities_empty": "目前工作區尚未綁定任何外部身分。",
+    "unbind": "解除綁定",
+    "unbind_title": "解除外部身分綁定？",
+    "unbind_description": "解除後外部服務將無法再代表你執行操作。",
+    "toast_create_failed": "建立服務權杖失敗",
+    "toast_revoked": "服務權杖已撤銷",
+    "toast_revoke_failed": "撤銷服務權杖失敗",
+    "toast_unbound": "已解除外部身分綁定",
+    "toast_unbind_failed": "解除外部身分綁定失敗"
   }
 }

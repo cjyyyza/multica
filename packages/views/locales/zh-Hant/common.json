@@ -150,5 +150,25 @@
     "error_already_bound": "此 POPO 帳號已連結到另一個 Multica 使用者。如需轉移帳號，請先明確解除連結。",
     "error_not_member": "目前登入的 Multica 帳號不是此工作區的成員。",
     "error_unknown": "發生錯誤。請重試；若問題持續，請聯絡工作區管理員。"
+  },
+  "external_identity_bind": {
+    "page_title": "綁定外部帳號",
+    "loading": "正在驗證連結...",
+    "needs_auth": "請先登入 Multica，核對工作區與雙方帳號後再確認綁定。",
+    "sign_in": "登入",
+    "workspace_label": "工作區",
+    "provider_label": "外部平台",
+    "external_id_label": "外部帳號",
+    "multica_account_label": "目前 Multica 帳號",
+    "confirm": "確認綁定",
+    "confirming": "正在綁定...",
+    "done_title": "綁定成功",
+    "done_description": "已將 {{provider}}（{{externalId}}）綁定至工作區「{{workspace}}」下的目前 Multica 帳號。你可以返回外部應用繼續操作。",
+    "error_title": "無法完成綁定",
+    "error_missing_token": "連結缺少綁定憑證，請在外部應用重新取得。",
+    "error_expired": "此綁定連結無效、已過期或已使用，請重新取得。",
+    "error_conflict": "此外部帳號或你的 Multica 帳號在目前工作區已有綁定，請先於工作區設定解除原綁定。",
+    "error_not_member": "目前登入的 Multica 帳號不是此工作區成員。",
+    "error_unknown": "綁定失敗，請稍後重試或聯絡工作區管理員。"
   }
 }

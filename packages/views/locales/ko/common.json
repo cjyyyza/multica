@@ -150,5 +150,25 @@
   },
   "navigation": {
     "open_in_new_tab": "새 탭에서 열기"
+  },
+  "external_identity_bind": {
+    "page_title": "외부 계정 연결",
+    "loading": "링크를 확인하는 중...",
+    "needs_auth": "Multica에 로그인하여 워크스페이스와 계정을 확인한 뒤 연결을 확정하세요.",
+    "sign_in": "로그인",
+    "workspace_label": "워크스페이스",
+    "provider_label": "제공자",
+    "external_id_label": "외부 ID",
+    "multica_account_label": "Multica 계정",
+    "confirm": "연결 확인",
+    "confirming": "연결 중...",
+    "done_title": "계정이 연결되었습니다",
+    "done_description": "{{workspace}}에서 {{provider}}({{externalId}}) 계정이 현재 Multica 계정에 연결되었습니다. 외부 앱으로 돌아가 계속 진행하세요.",
+    "error_title": "연결을 완료할 수 없습니다",
+    "error_missing_token": "링크에 토큰이 없습니다. 외부 앱에서 새 링크를 다시 발급받으세요.",
+    "error_expired": "유효하지 않거나 만료되었거나 이미 사용된 링크입니다. 새 링크를 발급받으세요.",
+    "error_conflict": "이 외부 계정 또는 Multica 계정은 현재 워크스페이스에 이미 연결되어 있습니다. 워크스페이스 설정에서 기존 연결을 먼저 해제하세요.",
+    "error_not_member": "현재 로그인한 Multica 계정은 이 워크스페이스의 멤버가 아닙니다.",
+    "error_unknown": "문제가 발생했습니다. 다시 시도하거나 워크스페이스 관리자에게 문의하세요."
   }
 }

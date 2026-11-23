@@ -285,6 +285,12 @@ import type {
   ListPopoInstallationsResponse,
   RegisterPopoRequest,
   RedeemPopoBindingTokenResponse,
+  ListWorkspaceServiceTokensResponse,
+  CreateWorkspaceServiceTokenRequest,
+  CreateWorkspaceServiceTokenResponse,
+  ExternalIdentity,
+  ListMyExternalIdentitiesResponse,
+  PreviewExternalIdentityBindTokenResponse,
   ListPopoBridgesResponse,
   PopoStatusResponse,
   PopoBridgePairing,
@@ -508,6 +514,16 @@ import {
   EMPTY_POPO_STATUS_RESPONSE,
   EMPTY_POPO_BRIDGE_PAIRING,
   EMPTY_POPO_REGISTRATION,
+  ListWorkspaceServiceTokensResponseSchema,
+  EMPTY_LIST_WORKSPACE_SERVICE_TOKENS_RESPONSE,
+  CreateWorkspaceServiceTokenResponseSchema,
+  EMPTY_CREATE_WORKSPACE_SERVICE_TOKEN_RESPONSE,
+  ExternalIdentitySchema,
+  EMPTY_EXTERNAL_IDENTITY,
+  ListMyExternalIdentitiesResponseSchema,
+  EMPTY_LIST_MY_EXTERNAL_IDENTITIES_RESPONSE,
+  PreviewExternalIdentityBindTokenResponseSchema,
+  EMPTY_PREVIEW_EXTERNAL_IDENTITY_BIND_TOKEN_RESPONSE,
   EMPTY_BILLING_BALANCE,
   EMPTY_BILLING_TRANSACTIONS_PAGE,
   EMPTY_BILLING_BATCHES_PAGE,
@@ -6718,5 +6734,89 @@ export class ApiClient {
       EMPTY_REDEEM_POPO_BINDING_TOKEN_RESPONSE,
       { endpoint: "POST /api/popo/binding/redeem" },
     );
+  }
+
+  async listWorkspaceServiceTokens(
+    workspaceId: string,
+  ): Promise<ListWorkspaceServiceTokensResponse> {
+    const raw = await this.fetch<unknown>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/service-tokens`,
+    );
+    return parseWithFallback(
+      raw,
+      ListWorkspaceServiceTokensResponseSchema,
+      EMPTY_LIST_WORKSPACE_SERVICE_TOKENS_RESPONSE,
+      { endpoint: "GET /api/workspaces/:id/service-tokens" },
+    );
+  }
+
+  async createWorkspaceServiceToken(
+    workspaceId: string,
+    body: CreateWorkspaceServiceTokenRequest,
+  ): Promise<CreateWorkspaceServiceTokenResponse> {
+    const raw = await this.fetch<unknown>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/service-tokens`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    return parseWithFallback(
+      raw,
+      CreateWorkspaceServiceTokenResponseSchema,
+      EMPTY_CREATE_WORKSPACE_SERVICE_TOKEN_RESPONSE,
+      { endpoint: "POST /api/workspaces/:id/service-tokens" },
+    );
+  }
+
+  async revokeWorkspaceServiceToken(workspaceId: string, tokenId: string): Promise<void> {
+    await this.fetch(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/service-tokens/${encodeURIComponent(tokenId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  async listMyExternalIdentities(workspaceId: string): Promise<ListMyExternalIdentitiesResponse> {
+    const raw = await this.fetch<unknown>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/external-identities/me`,
+    );
+    return parseWithFallback(
+      raw,
+      ListMyExternalIdentitiesResponseSchema,
+      EMPTY_LIST_MY_EXTERNAL_IDENTITIES_RESPONSE,
+      { endpoint: "GET /api/workspaces/:id/external-identities/me" },
+    );
+  }
+
+  async deleteMyExternalIdentity(workspaceId: string, bindingId: string): Promise<void> {
+    await this.fetch(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/external-identities/me/${encodeURIComponent(bindingId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  async previewExternalIdentityBindToken(
+    token: string,
+  ): Promise<PreviewExternalIdentityBindTokenResponse> {
+    const search = new URLSearchParams({ token });
+    const raw = await this.fetch<unknown>(
+      `/api/external-identities/bind/preview?${search.toString()}`,
+    );
+    return parseWithFallback(
+      raw,
+      PreviewExternalIdentityBindTokenResponseSchema,
+      EMPTY_PREVIEW_EXTERNAL_IDENTITY_BIND_TOKEN_RESPONSE,
+      { endpoint: "GET /api/external-identities/bind/preview" },
+    );
+  }
+
+  async redeemExternalIdentityBindToken(token: string): Promise<ExternalIdentity> {
+    const raw = await this.fetch<unknown>(`/api/external-identities/bind/redeem`, {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    return parseWithFallback(raw, ExternalIdentitySchema, EMPTY_EXTERNAL_IDENTITY, {
+      endpoint: "POST /api/external-identities/bind/redeem",
+    });
   }
 }

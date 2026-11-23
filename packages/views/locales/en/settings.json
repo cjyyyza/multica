@@ -600,7 +600,8 @@
       "channels": "Messaging",
       "apps": "Connected apps",
       "workflows": "Workflows",
-      "voice_input": "Voice input"
+      "voice_input": "Voice input",
+      "service_tokens": "Service tokens"
     },
     "groups": {
       "personal": "Personal",
@@ -2179,5 +2180,47 @@
     "cancel": "Cancel",
     "toast_joined": "You joined {{title}}",
     "toast_failed": "Could not join the project."
+  },
+  "service_tokens": {
+    "scopes_label": "Permissions (choose at least one)",
+    "scopes": {
+      "bind_identities": "Create identity binding links",
+      "read_identities": "Look up linked identities",
+      "read_agents": "List agents and squads",
+      "read_requirements": "Read requirements for a linked member",
+      "create_requirements": "Create requirements for a linked member",
+      "read_events": "Read workspace requirement events"
+    },
+    "copied": "Token copied",
+    "copy_failed": "Couldn’t copy the token. Select it and copy it manually.",
+    "title": "Service tokens & external identities",
+    "tokens_section_title": "Workspace service tokens",
+    "tokens_section_description": "Scoped workspace credentials (mst_) for external bots, work partners, and integrations. Each consumer tracks its own event cursor and chat routing.",
+    "name_label": "Token name",
+    "name_placeholder": "e.g. POPO work partner",
+    "create": "Create token",
+    "creating": "Creating...",
+    "loading": "Loading...",
+    "empty": "No service tokens yet.",
+    "status_active": "Active",
+    "status_revoked": "Revoked",
+    "revoke": "Revoke",
+    "created_title": "Service token created",
+    "created_warning": "Copy this token now. You will not be able to view it again.",
+    "done": "Done",
+    "revoke_title": "Revoke service token?",
+    "revoke_description": "External services using this token will immediately lose access, and any unredeemed binding links minted by it will be invalidated.",
+    "cancel": "Cancel",
+    "identities_section_title": "My external identities",
+    "identities_section_description": "External accounts linked to your Multica membership in this workspace.",
+    "identities_empty": "No external identities linked in this workspace.",
+    "unbind": "Unbind",
+    "unbind_title": "Unbind external identity?",
+    "unbind_description": "External integrations will no longer act on your behalf for this identity until you link it again.",
+    "toast_create_failed": "Failed to create service token",
+    "toast_revoked": "Service token revoked",
+    "toast_revoke_failed": "Failed to revoke service token",
+    "toast_unbound": "External identity unbound",
+    "toast_unbind_failed": "Failed to unbind external identity"
   }
 }

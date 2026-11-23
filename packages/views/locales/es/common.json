@@ -150,5 +150,25 @@
     "error_already_bound": "Esta cuenta de POPO ya está vinculada a otro usuario de Multica. Para transferirla, primero hay que desvincularla explícitamente.",
     "error_not_member": "Has iniciado sesión con una cuenta de Multica que no es miembro de este espacio de trabajo.",
     "error_unknown": "Algo ha ido mal. Inténtalo de nuevo y, si el problema persiste, contacta con el administrador del espacio de trabajo."
+  },
+  "external_identity_bind": {
+    "page_title": "Vincular cuenta externa",
+    "loading": "Verificando enlace...",
+    "needs_auth": "Inicia sesión en Multica para revisar y confirmar esta vinculación.",
+    "sign_in": "Iniciar sesión",
+    "workspace_label": "Espacio de trabajo",
+    "provider_label": "Proveedor",
+    "external_id_label": "ID externo",
+    "multica_account_label": "Cuenta de Multica",
+    "confirm": "Confirmar vinculación",
+    "confirming": "Vinculando...",
+    "done_title": "Cuenta vinculada",
+    "done_description": "Se vinculó {{provider}} ({{externalId}}) a tu cuenta de Multica en {{workspace}}. Ya puedes volver a tu aplicación externa.",
+    "error_title": "No se pudo completar la vinculación",
+    "error_missing_token": "Falta el token en este enlace. Solicita un enlace nuevo desde la aplicación externa.",
+    "error_expired": "Este enlace no es válido, expiró o ya fue utilizado. Solicita uno nuevo.",
+    "error_conflict": "Esta identidad externa o tu cuenta de Multica ya están vinculadas en este espacio de trabajo. Desvincula primero la conexión existente en Configuración.",
+    "error_not_member": "Tu cuenta actual de Multica no pertenece a este espacio de trabajo.",
+    "error_unknown": "Ocurrió un error. Inténtalo de nuevo o contacta con el administrador."
   }
 }

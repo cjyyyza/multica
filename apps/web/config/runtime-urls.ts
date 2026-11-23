@@ -147,6 +147,7 @@ export function runtimeRewriteDestination(
 }
 
 function isBackendAuthPath(pathname: string): boolean {
+  if (pathname === "/auth/bind" || pathname === "/auth/bind/") return false;
   if (pathname === "/auth/callback") return false;
   if (pathname.startsWith("/auth/callback/")) return false;
   if (pathname === "/auth/hg-sso/callback") return false;

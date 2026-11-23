@@ -150,5 +150,25 @@
   },
   "navigation": {
     "open_in_new_tab": "新しいタブで開く"
+  },
+  "external_identity_bind": {
+    "page_title": "外部アカウントを連携",
+    "loading": "リンクを確認しています...",
+    "needs_auth": "Multica にサインインして、ワークスペースとアカウントを確認してから連携を確定してください。",
+    "sign_in": "サインイン",
+    "workspace_label": "ワークスペース",
+    "provider_label": "プロバイダー",
+    "external_id_label": "外部 ID",
+    "multica_account_label": "Multica アカウント",
+    "confirm": "連携を確定",
+    "confirming": "連携中...",
+    "done_title": "連携が完了しました",
+    "done_description": "{{workspace}} で {{provider}}（{{externalId}}）を現在の Multica アカウントに連携しました。外部アプリに戻って操作を続けてください。",
+    "error_title": "連携を完了できませんでした",
+    "error_missing_token": "リンクにトークンが含まれていません。外部アプリから新しいリンクを取得してください。",
+    "error_expired": "このリンクは無効、期限切れ、または使用済みです。新しいリンクを取得してください。",
+    "error_conflict": "この外部 ID または Multica アカウントはこのワークスペースで既に連携されています。ワークスペース設定から既存の連携を解除してください。",
+    "error_not_member": "現在サインインしている Multica アカウントはこのワークスペースのメンバーではありません。",
+    "error_unknown": "エラーが発生しました。再試行するかワークスペース管理者にお問い合わせください。"
   }
 }

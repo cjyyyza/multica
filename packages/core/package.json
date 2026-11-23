@@ -218,7 +218,10 @@
     "./requirements/mutations": "./requirements/mutations.ts",
     "./requirements/schemas": "./requirements/schemas.ts",
     "./popo": "./popo/index.ts",
-    "./popo/queries": "./popo/queries.ts"
+    "./popo/queries": "./popo/queries.ts",
+    "./service-tokens": "./service-tokens/index.ts",
+    "./service-tokens/queries": "./service-tokens/queries.ts",
+    "./service-tokens/mutations": "./service-tokens/mutations.ts"
   },
   "dependencies": {
     "@formatjs/intl-localematcher": "catalog:",
