@@ -83,6 +83,12 @@ The daemon injects this temporary token into the AI coding tool instead of handi
 
 These tokens are created automatically by the server; users never need to save or manage them.
 
+## Workspace service tokens
+
+Workspace owners and admins can issue a service token for an external integration in **Settings → Service tokens**. Name the token and choose at least one permission. For an integration that only reads requirement events, select `events:read` alone. Copy the `mst_` token before closing the dialog. You can revoke it in the same settings tab.
+
+API clients issuing a token must send a nonempty `scopes` array to `POST /api/workspaces/{id}/service-tokens`. Permissions cover external identity links and lookups, access to agents and requirements on behalf of a linked member, and workspace requirement events.
+
 ## Other machine credentials
 
 The server also recognizes two credentials used in internal or managed scenarios:

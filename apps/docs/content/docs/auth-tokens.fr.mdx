@@ -83,6 +83,12 @@ Le daemon injecte ce jeton temporaire dans l'outil de codage IA au lieu de trans
 
 Ces jetons sont créés automatiquement par le serveur ; les utilisateurs n'ont jamais besoin de les enregistrer ni de les gérer.
 
+## Jetons de service de l’espace de travail
+
+Les propriétaires et les administrateurs peuvent créer un jeton pour une intégration externe dans **Paramètres → Jetons de service**. Donnez-lui un nom et choisissez au moins une autorisation. Pour une intégration qui lit uniquement les événements des demandes de l’espace, sélectionnez seulement `events:read`. Copiez le jeton `mst_` avant de fermer la fenêtre. Vous pouvez le révoquer dans le même onglet.
+
+Pour émettre un jeton via l’API, envoyez un tableau `scopes` non vide à `POST /api/workspaces/{id}/service-tokens`. Les autorisations couvrent l’association et la recherche d’identités externes, l’accès aux agents et aux demandes au nom d’un membre associé, ainsi que la lecture des événements des demandes de l’espace.
+
 ## Autres identifiants machine
 
 Le serveur reconnaît également deux identifiants utilisés dans des scénarios internes ou gérés :

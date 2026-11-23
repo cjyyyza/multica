@@ -5,6 +5,12 @@ description: 通过已连接的 POPO 工作伙伴发送通知，并在对话结�
 
 `multica notify` 与 POPO 工作伙伴、已登录的 POPO CLI 运行在同一环境，三者可与 Multica 一起部署到服务器。通用发送命令 `send` 使用指定工作伙伴的完整名称调用 `popo-cli popo use_robot_send_msg`；独立的 `watch` 进程读取 Multica 状态，复用同一个发送入口通知问题和交付结果。
 
+## 多个工作伙伴接入需求
+
+`examples/popo-workpartner/shared-intake/` 提供了多个受信伙伴接入同一工作区的适配器示例。给每个伙伴配置命名通知目标、独立的 SQLite 文件和工作区服务令牌。提交想法时传入原始 POPO 消息 ID。Multica 会记录由该集成负责新需求的外部通知，批准和验收在 Multica 内完成。[工作区服务令牌](/auth-tokens)
+
+用 `poll --dry-run` 预览待发消息。被点名的成员尚未绑定账号时，提醒会留待后续轮询重试。从旧 JSON 示例升级时，按适配器 README 导入原路由，核对历史需求的通知归属后再切换投递。
+
 ## 配置工作伙伴
 
 在运行工作伙伴的服务器上安装包含 `notify` 的 Multica CLI，并以通知进程的运行账号登录支持 `use_robot_send_msg`、`userinfo_search` 和 `team_info_query` 的 POPO CLI。工作伙伴及被 @ 的人需已经在目标群中。

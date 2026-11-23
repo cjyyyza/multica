@@ -1,0 +1,13 @@
+{
+  "multicaServer": "https://multica.example.com",
+  "workspaceId": "00000000-0000-0000-0000-000000000000",
+  "provider": "popo",
+  "robotName": "Team Work Partner A",
+  "notifyConfig": "/etc/multica/notify.json",
+  "notifyTarget": "partner-a",
+  "stateDatabase": "/var/lib/multica-workpartner/partner-a.sqlite",
+  "defaultTarget": {
+    "type": "agent",
+    "id": "00000000-0000-0000-0000-000000000001"
+  }
+}

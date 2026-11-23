@@ -5,6 +5,12 @@ description: Send POPO notices as a connected work partner and follow Multica ta
 
 `multica notify` runs in the same environment as the POPO work partner and its logged-in POPO CLI. Multica, the work partner and the notification process can all run on a server. Its generic `send` command calls `popo-cli popo use_robot_send_msg` with an exact work partner name. A separate `watch` process reads Multica states and uses the same sender for questions and delivery notices.
 
+## Intake from multiple work partners
+
+The reference adapter in `examples/popo-workpartner/shared-intake/` lets several trusted partners submit requirements to one workspace. Give each partner a named notification target, a private SQLite file and a workspace service token. Supply the original POPO message ID when submitting an idea. Multica records the integration as the owner of external notifications for the new requirement. Approval and acceptance happen in Multica. [Workspace service tokens](/auth-tokens)
+
+Run `poll --dry-run` to preview a partner's pending messages. A delivery with an unavailable recipient binding stays pending for a later poll. During an upgrade from the JSON example, follow the adapter README to import the old routes and check notification ownership before switching delivery.
+
 ## Configure the work partner
 
 Install a Multica CLI containing `notify` and a logged-in POPO CLI supporting `use_robot_send_msg`, `userinfo_search` and `team_info_query`. The configured partner and mentioned people must already be in the destination group.
