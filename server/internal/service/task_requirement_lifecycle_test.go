@@ -109,3 +109,100 @@ func TestRequirementWakeupResumeRequiresOwnedAnswer(t *testing.T) {
 		t.Fatalf("status after owned answer = %s, want in_progress", got)
 	}
 }
+
+func TestRequirementCommentTaskKeepsReviewAndDoneStatus(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name      string
+		status    string
+		customKey string
+		customCat string
+	}{
+		{name: "in_review", status: "in_review"},
+		{name: "done", status: "done"},
+		{name: "custom_done", status: "accepted_done", customKey: "accepted_done", customCat: "done"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRequirementStatusGateFixture(t, requirementStatusGateFixtureOpts{
+				status: tc.status, customStatusKey: tc.customKey, customStatusCategory: tc.customCat,
+			})
+			comment, err := f.queries.CreateComment(ctx, db.CreateCommentParams{
+				ID: dbid.NewV7(), IssueID: requirementTestUUID(t, f.issueID), WorkspaceID: requirementTestUUID(t, f.workspaceID),
+				AuthorType: "member", AuthorID: requirementTestUUID(t, f.userID), Content: "Can you record a video?", Type: "comment",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := sharedTestPool(t).Exec(ctx, `UPDATE agent_task_queue SET status='dispatched', trigger_comment_id=$2 WHERE id=$1`, f.taskID, comment.ID); err != nil {
+				t.Fatal(err)
+			}
+			svc := &TaskService{Queries: f.queries, TxStarter: sharedTestPool(t), Bus: events.New()}
+			if _, err := svc.StartTask(ctx, requirementTestUUID(t, f.taskID)); err != nil {
+				t.Fatalf("start comment task in %s: %v", tc.status, err)
+			}
+			if got := f.currentStatus(t); got != tc.status {
+				t.Fatalf("status after comment task start = %s, want %s", got, tc.status)
+			}
+			if _, transitioned, err := svc.CompleteTaskWithTransition(ctx, requirementTestUUID(t, f.taskID), nil, "", "", "", false, "", ""); err != nil || !transitioned {
+				t.Fatalf("complete comment task in %s: transitioned=%v err=%v", tc.status, transitioned, err)
+			}
+			if got := f.currentStatus(t); got != tc.status {
+				t.Fatalf("status after comment task complete = %s, want %s", got, tc.status)
+			}
+		})
+	}
+
+	t.Run("non-comment task cannot start on done", func(t *testing.T) {
+		f := newRequirementStatusGateFixture(t, requirementStatusGateFixtureOpts{status: "done"})
+		if _, err := sharedTestPool(t).Exec(ctx, `UPDATE agent_task_queue SET status='dispatched' WHERE id=$1`, f.taskID); err != nil {
+			t.Fatal(err)
+		}
+		svc := &TaskService{Queries: f.queries, TxStarter: sharedTestPool(t), Bus: events.New()}
+		_, err := svc.StartTask(ctx, requirementTestUUID(t, f.taskID))
+		assertRequirementTransitionForbidden(t, err)
+		if got := f.currentStatus(t); got != "done" {
+			t.Fatalf("status after denied start = %s, want done", got)
+		}
+	})
+
+	t.Run("comment task cannot start on cancelled", func(t *testing.T) {
+		f := newRequirementStatusGateFixture(t, requirementStatusGateFixtureOpts{status: "cancelled"})
+		comment, err := f.queries.CreateComment(ctx, db.CreateCommentParams{
+			ID: dbid.NewV7(), IssueID: requirementTestUUID(t, f.issueID), WorkspaceID: requirementTestUUID(t, f.workspaceID),
+			AuthorType: "member", AuthorID: requirementTestUUID(t, f.userID), Content: "hello", Type: "comment",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sharedTestPool(t).Exec(ctx, `UPDATE agent_task_queue SET status='dispatched', trigger_comment_id=$2 WHERE id=$1`, f.taskID, comment.ID); err != nil {
+			t.Fatal(err)
+		}
+		svc := &TaskService{Queries: f.queries, TxStarter: sharedTestPool(t), Bus: events.New()}
+		_, err = svc.StartTask(ctx, requirementTestUUID(t, f.taskID))
+		assertRequirementTransitionForbidden(t, err)
+		if got := f.currentStatus(t); got != "cancelled" {
+			t.Fatalf("status after denied cancelled start = %s, want cancelled", got)
+		}
+	})
+
+	t.Run("in_review comment completion does not prematurely finish concurrent reject rework", func(t *testing.T) {
+		f := newRequirementStatusGateFixture(t, requirementStatusGateFixtureOpts{status: "in_progress"})
+		comment, err := f.queries.CreateComment(ctx, db.CreateCommentParams{
+			ID: dbid.NewV7(), IssueID: requirementTestUUID(t, f.issueID), WorkspaceID: requirementTestUUID(t, f.workspaceID),
+			AuthorType: "member", AuthorID: requirementTestUUID(t, f.userID), Content: "Can you record a video?", Type: "comment",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sharedTestPool(t).Exec(ctx, `UPDATE agent_task_queue SET status='running', workflow_step='in_review', trigger_comment_id=$2 WHERE id=$1`, f.taskID, comment.ID); err != nil {
+			t.Fatal(err)
+		}
+		svc := &TaskService{Queries: f.queries, TxStarter: sharedTestPool(t), Bus: events.New()}
+		if _, transitioned, err := svc.CompleteTaskWithTransition(ctx, requirementTestUUID(t, f.taskID), nil, "", "", "", false, "", ""); err != nil || !transitioned {
+			t.Fatalf("complete in_review comment task during rework: transitioned=%v err=%v", transitioned, err)
+		}
+		if got := f.currentStatus(t); got != "in_progress" {
+			t.Fatalf("status after in_review comment task completed during rework = %s, want in_progress", got)
+		}
+	})
+}

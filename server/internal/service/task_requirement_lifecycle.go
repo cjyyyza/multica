@@ -48,6 +48,20 @@ func requirementIssueIsTerminal(ctx context.Context, q *db.Queries, issue db.Iss
 	return status.Category == "done" || status.Category == "closed", nil
 }
 
+func requirementIssueIsDone(ctx context.Context, q *db.Queries, issue db.Issue) (bool, error) {
+	if issue.Status == "done" {
+		return true, nil
+	}
+	if requirementBuiltinIssueStatus(issue.Status) {
+		return false, nil
+	}
+	status, err := q.GetIssueStatusEntryByKey(ctx, db.GetIssueStatusEntryByKeyParams{WorkspaceID: issue.WorkspaceID, Key: issue.Status})
+	if err != nil {
+		return false, err
+	}
+	return status.Category == "done", nil
+}
+
 func validateRequirementWakeupResumeTask(ctx context.Context, q *db.Queries, task db.AgentTaskQueue, requirement db.Requirement, issue db.Issue) error {
 	stored, ok := parseRequirementWakeupTaskContext(task)
 	if !ok || !task.TriggerCommentID.Valid {
@@ -103,9 +117,28 @@ func updateRequirementTaskIssue(ctx context.Context, q *db.Queries, task db.Agen
 }
 
 func advanceRequirementTaskStart(ctx context.Context, q *db.Queries, task db.AgentTaskQueue) (*RequirementIssueUpdate, error) {
-	_, issue, ok, err := requirementTaskIssue(ctx, q, task)
+	requirement, issue, ok, err := requirementTaskIssue(ctx, q, task)
 	if err != nil || !ok {
 		return nil, err
+	}
+	if requirement.CancelledAt.Valid {
+		return nil, fmt.Errorf("%w: requirement task issue is cancelled", ErrTaskRequirementBinding)
+	}
+	// Follow-up runs on a delivered or accepted requirement issue (for example,
+	// a member commenting to ask for a recording or clarification) execute
+	// without pulling the issue out of in_review/done; those statuses stay
+	// owned by explicit human accept/reject actions.
+	if issue.Status == "in_review" {
+		return nil, nil
+	}
+	if task.TriggerCommentID.Valid {
+		done, err := requirementIssueIsDone(ctx, q, issue)
+		if err != nil {
+			return nil, err
+		}
+		if done {
+			return nil, nil
+		}
 	}
 	action := RequirementIssueActionTaskStart
 	if issue.Status == "blocked" {
@@ -123,6 +156,13 @@ func advanceRequirementTaskComplete(ctx context.Context, q *db.Queries, task db.
 		// A squad turn can be dispatch or partial delivery. Its leader submits
 		// the aggregate through the guarded issue-status command.
 		return nil, err
+	}
+	// A follow-up run queued while the issue was already in_review does not own
+	// delivery sign-off; if a human rejects the requirement while that run is
+	// still in flight, finishing it must not prematurely push the rework back
+	// to in_review before the rework task completes.
+	if task.WorkflowStep.Valid && task.WorkflowStep.String == "in_review" {
+		return nil, nil
 	}
 	return updateRequirementTaskIssue(ctx, q, task, RequirementIssueActionTaskComplete, "in_review")
 }

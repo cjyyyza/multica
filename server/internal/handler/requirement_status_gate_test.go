@@ -418,3 +418,184 @@ func TestRequirementBlockedNoopKeepsWakeupArmed(t *testing.T) {
 		t.Fatalf("blocked no-op fenced wakeup: enabled=%v disabled_at=%v", enabled, disabledAt)
 	}
 }
+
+func TestRequirementCommentRunStartInReviewAndDone(t *testing.T) {
+	enableRequirementFlowForTest(t)
+	if testPool == nil {
+		t.Skip("database not available")
+	}
+	postCommentAndRun := func(t *testing.T, f requirementReviewFixture, expectedStatus string) {
+		t.Helper()
+		issueID := uuidToString(f.Issue.ID)
+		var runtimeID string
+		dbfx.QueryRow(t, `SELECT runtime_id::text FROM agent WHERE id = $1`, f.AgentID).Scan(&runtimeID)
+		dbfx.Exec(t, `UPDATE agent_task_queue SET status = 'completed', completed_at = now() WHERE agent_id = $1 AND status IN ('queued', 'dispatched', 'running')`, f.AgentID)
+
+		var comment CommentResponse
+		testutil.Call(t, testHandler.CreateComment, withURLParam(
+			newRequest(http.MethodPost, "/api/issues/"+issueID+"/comments", map[string]any{"content": "Can you record a video?"}),
+			"id", issueID,
+		)).Want(http.StatusCreated).JSON(&comment)
+
+		var claim struct {
+			Task *struct {
+				ID           string `json:"id"`
+				RuntimeID    string `json:"runtime_id"`
+				DispatchedAt string `json:"dispatched_at"`
+			} `json:"task"`
+		}
+		claimReq := withURLParam(newOwnerDaemonRequest(http.MethodPost, "/api/daemon/runtimes/"+runtimeID+"/claim", nil), "runtimeId", runtimeID)
+		testutil.Call(t, testHandler.ClaimTaskByRuntime, claimReq).Want(http.StatusOK).JSON(&claim)
+		if claim.Task == nil || claim.Task.ID == "" {
+			t.Fatalf("expected queued comment task for %s requirement issue", expectedStatus)
+		}
+		generation, err := time.Parse(time.RFC3339Nano, claim.Task.DispatchedAt)
+		if err != nil {
+			t.Fatalf("parse dispatched_at %q: %v", claim.Task.DispatchedAt, err)
+		}
+		testutil.Call(t, testHandler.StartTask, startClaimRequest(claim.Task.ID, claim.Task.RuntimeID, generation)).Want(http.StatusOK)
+		if got := issueStatusForTest(t, issueID); got != expectedStatus {
+			t.Fatalf("issue status after comment task start = %s, want %s", got, expectedStatus)
+		}
+		if _, transitioned, err := testHandler.TaskService.CompleteTaskWithTransition(context.Background(), parseUUID(claim.Task.ID), nil, "", "", "", false, "", ""); err != nil || !transitioned {
+			t.Fatalf("complete comment task: transitioned=%v err=%v", transitioned, err)
+		}
+		if got := issueStatusForTest(t, issueID); got != expectedStatus {
+			t.Fatalf("issue status after comment task complete = %s, want %s", got, expectedStatus)
+		}
+	}
+
+	t.Run("in_review comment starts and completes without 500", func(t *testing.T) {
+		f := newRequirementReviewFixture(t, "96034")
+		eventsBefore := dbfx.Count(t, `SELECT count(*) FROM requirement_event WHERE requirement_id = $1 AND action = 'in_review'`, f.Detail.ID)
+		postCommentAndRun(t, f, "in_review")
+		eventsAfter := dbfx.Count(t, `SELECT count(*) FROM requirement_event WHERE requirement_id = $1 AND action = 'in_review'`, f.Detail.ID)
+		if eventsAfter != eventsBefore {
+			t.Fatalf("in_review comment run emitted duplicate review event: before=%d after=%d", eventsBefore, eventsAfter)
+		}
+	})
+
+	t.Run("done comment starts and completes while keeping done", func(t *testing.T) {
+		f := newRequirementReviewFixture(t, "96035")
+		acceptRequirementForTest(t, f, "comment-accept-96035")
+		postCommentAndRun(t, f, "done")
+	})
+
+	t.Run("cancelled comment does not enqueue task", func(t *testing.T) {
+		f := newRequirementReviewFixture(t, "96036")
+		testutil.Call(t, testHandler.CancelRequirement, requirementActionRequest(testUserID, "cancel", f.Detail.ID,
+			service.CancelRequirementRequest{ExpectedIssueRevision: ptr(f.Issue.Revision)}, "comment-cancel-96036")).Want(http.StatusOK)
+		issueID := uuidToString(f.Issue.ID)
+		before := dbfx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id = $1`, f.Issue.ID)
+		testutil.Call(t, testHandler.CreateComment, withURLParam(
+			newRequest(http.MethodPost, "/api/issues/"+issueID+"/comments", map[string]any{"content": "follow up"}),
+			"id", issueID,
+		)).Want(http.StatusCreated)
+		after := dbfx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id = $1`, f.Issue.ID)
+		if after != before {
+			t.Fatalf("cancelled requirement comment enqueued task: before=%d after=%d", before, after)
+		}
+	})
+
+	t.Run("blocked unowned start fails with 409 and invalid_task_identity instead of 500", func(t *testing.T) {
+		f := newRequirementReviewFixture(t, "96037")
+		setRequirementIssueStatusForTest(t, &f, "blocked")
+		var runtimeID string
+		dbfx.QueryRow(t, `SELECT runtime_id::text FROM agent WHERE id = $1`, f.AgentID).Scan(&runtimeID)
+		generation := time.Date(2026, 11, 24, 10, 5, 22, 123456000, time.UTC)
+		taskID := dbfx.Task(t, f.AgentID, testutil.Cols{
+			"issue_id": f.Issue.ID, "runtime_id": runtimeID, "requirement_id": f.Detail.ID,
+			"mode": "execute", "status": "dispatched", "dispatched_at": generation,
+		})
+		testutil.Call(t, testHandler.StartTask, startClaimRequest(taskID, runtimeID, generation)).Want(http.StatusConflict)
+		var status, failureReason string
+		dbfx.QueryRow(t, `SELECT status, COALESCE(failure_reason, '') FROM agent_task_queue WHERE id = $1`, taskID).Scan(&status, &failureReason)
+		if status != "failed" || failureReason != "invalid_task_identity" {
+			t.Fatalf("blocked unowned start task = status:%q failure_reason:%q, want failed/invalid_task_identity", status, failureReason)
+		}
+	})
+
+	t.Run("in_review comment finishing after concurrent reject keeps rework in_progress", func(t *testing.T) {
+		f := newRequirementReviewFixture(t, "96038")
+		issueID := uuidToString(f.Issue.ID)
+		var runtimeID string
+		dbfx.QueryRow(t, `SELECT runtime_id::text FROM agent WHERE id = $1`, f.AgentID).Scan(&runtimeID)
+		dbfx.Exec(t, `UPDATE agent_task_queue SET status = 'completed', completed_at = now() WHERE agent_id = $1 AND status IN ('queued', 'dispatched', 'running')`, f.AgentID)
+
+		var comment CommentResponse
+		testutil.Call(t, testHandler.CreateComment, withURLParam(
+			newRequest(http.MethodPost, "/api/issues/"+issueID+"/comments", map[string]any{"content": "Can you record a video?"}),
+			"id", issueID,
+		)).Want(http.StatusCreated).JSON(&comment)
+
+		var claim struct {
+			Task *struct {
+				ID           string `json:"id"`
+				RuntimeID    string `json:"runtime_id"`
+				DispatchedAt string `json:"dispatched_at"`
+			} `json:"task"`
+		}
+		claimReq := withURLParam(newOwnerDaemonRequest(http.MethodPost, "/api/daemon/runtimes/"+runtimeID+"/claim", nil), "runtimeId", runtimeID)
+		testutil.Call(t, testHandler.ClaimTaskByRuntime, claimReq).Want(http.StatusOK).JSON(&claim)
+		if claim.Task == nil || claim.Task.ID == "" {
+			t.Fatal("expected queued comment task for in_review requirement issue")
+		}
+		generation, err := time.Parse(time.RFC3339Nano, claim.Task.DispatchedAt)
+		if err != nil {
+			t.Fatalf("parse dispatched_at %q: %v", claim.Task.DispatchedAt, err)
+		}
+		testutil.Call(t, testHandler.StartTask, startClaimRequest(claim.Task.ID, claim.Task.RuntimeID, generation)).Want(http.StatusOK)
+
+		// Reload issue revision after comment creation, then reject while the comment task is still running.
+		reloaded, err := testHandler.Queries.GetIssue(context.Background(), f.Issue.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Issue = reloaded
+		rejectRequirementForTest(t, f, "Please fix lighting too", "concurrent-reject-96038")
+		if got := issueStatusForTest(t, issueID); got != "in_progress" {
+			t.Fatalf("issue status after reject = %s, want in_progress", got)
+		}
+		eventsBefore := dbfx.Count(t, `SELECT count(*) FROM requirement_event WHERE requirement_id = $1 AND action = 'in_review'`, f.Detail.ID)
+
+		// Old in_review comment task completes: must NOT push rework back to in_review.
+		if _, transitioned, err := testHandler.TaskService.CompleteTaskWithTransition(context.Background(), parseUUID(claim.Task.ID), nil, "", "", "", false, "", ""); err != nil || !transitioned {
+			t.Fatalf("complete in_review comment task: transitioned=%v err=%v", transitioned, err)
+		}
+		if got := issueStatusForTest(t, issueID); got != "in_progress" {
+			t.Fatalf("issue status after old comment task completed = %s, want in_progress", got)
+		}
+		eventsAfterComment := dbfx.Count(t, `SELECT count(*) FROM requirement_event WHERE requirement_id = $1 AND action = 'in_review'`, f.Detail.ID)
+		if eventsAfterComment != eventsBefore {
+			t.Fatalf("old comment task emitted premature review event: before=%d after=%d", eventsBefore, eventsAfterComment)
+		}
+
+		// Rework task claims, starts, and completes: NOW moves to in_review and emits review event.
+		var reworkClaim struct {
+			Task *struct {
+				ID           string `json:"id"`
+				RuntimeID    string `json:"runtime_id"`
+				DispatchedAt string `json:"dispatched_at"`
+			} `json:"task"`
+		}
+		testutil.Call(t, testHandler.ClaimTaskByRuntime, withURLParam(newOwnerDaemonRequest(http.MethodPost, "/api/daemon/runtimes/"+runtimeID+"/claim", nil), "runtimeId", runtimeID)).Want(http.StatusOK).JSON(&reworkClaim)
+		if reworkClaim.Task == nil || reworkClaim.Task.ID == "" {
+			t.Fatal("expected queued rework task after reject")
+		}
+		reworkGen, err := time.Parse(time.RFC3339Nano, reworkClaim.Task.DispatchedAt)
+		if err != nil {
+			t.Fatalf("parse rework dispatched_at %q: %v", reworkClaim.Task.DispatchedAt, err)
+		}
+		testutil.Call(t, testHandler.StartTask, startClaimRequest(reworkClaim.Task.ID, reworkClaim.Task.RuntimeID, reworkGen)).Want(http.StatusOK)
+		if _, transitioned, err := testHandler.TaskService.CompleteTaskWithTransition(context.Background(), parseUUID(reworkClaim.Task.ID), nil, "", "", "", false, "", ""); err != nil || !transitioned {
+			t.Fatalf("complete rework task: transitioned=%v err=%v", transitioned, err)
+		}
+		if got := issueStatusForTest(t, issueID); got != "in_review" {
+			t.Fatalf("issue status after rework task completed = %s, want in_review", got)
+		}
+		eventsAfterRework := dbfx.Count(t, `SELECT count(*) FROM requirement_event WHERE requirement_id = $1 AND action = 'in_review'`, f.Detail.ID)
+		if eventsAfterRework != eventsBefore+1 {
+			t.Fatalf("rework task review event count = %d, want %d", eventsAfterRework, eventsBefore+1)
+		}
+	})
+}

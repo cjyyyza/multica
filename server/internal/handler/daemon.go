@@ -4896,6 +4896,21 @@ func (h *Handler) StartTask(w http.ResponseWriter, r *http.Request) {
 				status = http.StatusBadRequest
 			}
 			writeError(w, status, "task claim is stale or task is no longer startable")
+		} else if isPermanentRequirementStartError(err) {
+			message := err.Error()
+			var gateErr *service.RequirementChatExecutionError
+			if errors.As(err, &gateErr) {
+				message = gateErr.Error()
+			}
+			if _, failErr := h.TaskService.FailTask(r.Context(), startTask.ID,
+				message, "", "", "", taskfailure.ReasonInvalidTaskIdentity.String(), false, "", ""); failErr != nil {
+				slog.Warn("start task: failed to record requirement rejection", "task_id", taskID, "error", failErr)
+				writeError(w, http.StatusInternalServerError, "failed to record task start rejection")
+				return
+			}
+			if !writeRequirementChatExecutionError(w, err) {
+				writeError(w, http.StatusConflict, message)
+			}
 		} else {
 			writeError(w, http.StatusInternalServerError, "failed to start task")
 		}

@@ -392,7 +392,11 @@ WHERE lock_task_owner_rows($1, $3, $2)
       WHERE r.issue_id = $3
         AND (
             r.cancelled_at IS NOT NULL
-            OR issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) IN ('done', 'cancelled')
+            OR issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) = 'cancelled'
+            OR (
+                sqlc.narg(trigger_comment_id)::uuid IS NULL
+                AND issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) = 'done'
+            )
         )
   )
 RETURNING *;
@@ -592,7 +596,11 @@ WHERE p.id = $1
       WHERE r.id = p.requirement_id
         AND (
             r.cancelled_at IS NOT NULL
-            OR issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) IN ('done', 'cancelled')
+            OR issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) = 'cancelled'
+            OR (
+                p.trigger_comment_id IS NULL
+                AND issue_effective_status(terminal_issue.workspace_id, terminal_issue.status) = 'done'
+            )
         )
   )
   AND (p.mode <> 'plan' OR EXISTS (

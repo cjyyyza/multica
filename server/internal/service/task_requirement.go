@@ -86,6 +86,10 @@ func (s *TaskService) CheckRequirementChatExecution(ctx context.Context, chatSes
 }
 
 func (s *TaskService) CheckRequirementIssueExecution(ctx context.Context, workspaceID, issueID pgtype.UUID) error {
+	return s.checkRequirementIssueExecution(ctx, workspaceID, issueID, false)
+}
+
+func (s *TaskService) checkRequirementIssueExecution(ctx context.Context, workspaceID, issueID pgtype.UUID, allowDoneComment bool) error {
 	requirement, err := s.Queries.GetRequirementByIssue(ctx, db.GetRequirementByIssueParams{WorkspaceID: workspaceID, IssueID: issueID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -99,6 +103,9 @@ func (s *TaskService) CheckRequirementIssueExecution(ctx context.Context, worksp
 	}
 	switch projection.State {
 	case "done":
+		if allowDoneComment {
+			return nil
+		}
 		return &RequirementChatExecutionError{Code: RequirementDoneCode, IssueID: util.UUIDToString(issueID)}
 	case "cancelled":
 		return &RequirementChatExecutionError{Code: RequirementCancelledCode, IssueID: util.UUIDToString(issueID)}

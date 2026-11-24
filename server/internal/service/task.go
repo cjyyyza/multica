@@ -6272,7 +6272,7 @@ func (s *TaskService) RerunIssue(ctx context.Context, issueID pgtype.UUID, sourc
 	if err != nil {
 		return nil, fmt.Errorf("load issue: %w", err)
 	}
-	if err := s.CheckRequirementIssueExecution(ctx, issue.WorkspaceID, issue.ID); err != nil {
+	if err := s.checkRequirementIssueExecution(ctx, issue.WorkspaceID, issue.ID, sourceTaskID.Valid || triggerCommentID.Valid); err != nil {
 		return nil, err
 	}
 	// In Triage a rerun follows its source, and the decision is made here —
@@ -6349,6 +6349,11 @@ func (s *TaskService) RerunIssue(ctx context.Context, issueID pgtype.UUID, sourc
 				if err != nil {
 					return nil, fmt.Errorf("repair source comment plan: %w", err)
 				}
+			}
+		}
+		if !triggerCommentID.Valid {
+			if err := s.checkRequirementIssueExecution(ctx, issue.WorkspaceID, issue.ID, false); err != nil {
+				return nil, err
 			}
 		}
 	} else {
