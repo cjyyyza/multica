@@ -4,12 +4,21 @@ VALUES ($1, $2, $3, $4, $5, $6, COALESCE(sqlc.narg('id')::uuid, gen_random_uuid(
 RETURNING *;
 
 -- name: GetTaskTokenByHash :one
-SELECT task_token.*, task.mode, task.requirement_id, task.chat_session_id, task.issue_id
-FROM task_token
-JOIN agent_task_queue AS task
-  ON task.id = task_token.task_id
- AND task.agent_id = task_token.agent_id
-WHERE token_hash = $1 AND expires_at > now();
+-- A token authenticates only while its task is live. Terminal task rows never
+-- return to a live status (retries are new rows), so a token whose task is
+-- completed, failed or cancelled is dead even when no path deleted it: the
+-- bulk failure sweeps (runtime offline, stale tasks, daemon recovery) never
+-- delete it, and the per-task deletes are best-effort (GitHub #11378).
+-- originator_user_id, accountable_user_id and agent_owner_id are the other
+-- people behind the run; authorization caps the token's authority at theirs.
+SELECT tt.*, q.mode, q.requirement_id, q.chat_session_id, q.issue_id,
+       q.originator_user_id, q.accountable_user_id, a.owner_id AS agent_owner_id
+FROM task_token tt
+JOIN agent_task_queue q ON q.id = tt.task_id AND q.agent_id = tt.agent_id
+JOIN agent a ON a.id = tt.agent_id
+WHERE tt.token_hash = $1
+  AND tt.expires_at > now()
+  AND q.status NOT IN ('completed', 'failed', 'cancelled');
 
 -- name: DeleteTaskTokensByTask :exec
 DELETE FROM task_token WHERE task_id = $1;

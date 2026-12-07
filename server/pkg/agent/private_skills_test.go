@@ -35,7 +35,7 @@ func TestPrivateSkillPluginsPreserveUserPlugins(t *testing.T) {
 }
 
 func TestAntigravityPrivateSkillWorkspaceKeepsPrimaryDirectory(t *testing.T) {
-	args := buildAntigravityArgs("task", "/tmp/log", 0, ExecOptions{Cwd: "/work/p4", SkillWorkspaceDir: "/task/private"}, slog.Default())
+	args := buildAntigravityArgs("task", "/tmp/log", 0, ExecOptions{Cwd: "/work/p4", SkillWorkspaceDir: "/task/private"}, false, slog.Default())
 	for _, dir := range []string{filepath.Clean("/work/p4"), "/task/private"} {
 		i := slices.Index(args, dir)
 		if i < 1 || args[i-1] != "--add-dir" {

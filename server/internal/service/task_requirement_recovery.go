@@ -12,6 +12,7 @@ import (
 
 type TerminalTaskSettlement struct {
 	RequirementRecoveryTasks []db.AgentTaskQueue
+	QueuedChatTasks          []db.AgentTaskQueue
 	activities               []wakeupActivity
 }
 
@@ -24,9 +25,11 @@ func SettleTerminalTaskStateWithRecovery(ctx context.Context, tx pgx.Tx, q *db.Q
 
 func SettleTerminalTaskStateWithRecoveryOptions(ctx context.Context, tx pgx.Tx, q *db.Queries, suppressRequirementRecovery bool, tasks ...db.AgentTaskQueue) (TerminalTaskSettlement, error) {
 	var settlement TerminalTaskSettlement
-	if err := SettleTerminalTaskState(ctx, q, tasks...); err != nil {
+	queuedChat, err := settleTerminalTaskState(ctx, q, tasks...)
+	if err != nil {
 		return settlement, err
 	}
+	settlement.QueuedChatTasks = queuedChat
 	if suppressRequirementRecovery {
 		return settlement, nil
 	}
@@ -62,6 +65,7 @@ func SettleTerminalTaskStateWithRecoveryOptions(ctx context.Context, tx pgx.Tx, 
 }
 
 func (s *TaskService) FinalizeTerminalTaskSettlement(ctx context.Context, settlement TerminalTaskSettlement) {
+	s.publishRequeuedChatTasks(ctx, settlement.QueuedChatTasks)
 	(&IssueWakeupService{Tasks: s}).publishWakeupActivities(settlement.activities...)
 	for _, task := range settlement.RequirementRecoveryTasks {
 		s.broadcastTaskEvent(ctx, protocol.EventTaskQueued, task)

@@ -8,7 +8,7 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { projectListOptions } from "@multica/core/projects";
 import { issueKeys } from "@multica/core/issues/queries";
 import { yixiezuoOperationOptions, type YixiezuoSnapshot } from "@multica/core/yixiezuo";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, useWorkspacePaths } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Label } from "@multica/ui/components/ui/label";
@@ -68,7 +68,7 @@ export function YixiezuoImportForm({ onImported }: { onImported?: () => void }) 
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: issueKeys.all(wsId) });
       onImported?.();
-      navigation.push(paths.issueDetail(data.issue.id));
+      navigation.push(paths.issueDetail(issueRouteRef(data.issue)));
     },
   });
   const pending = preview.isPending || imported.isPending || (!!operationId && (!operation.data || ["pending", "running"].includes(operation.data.state)) && !operation.isError);

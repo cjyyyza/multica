@@ -87,7 +87,7 @@ func TestPlanModeMcpConfigIsIsolated(t *testing.T) {
 
 	overlay := json.RawMessage(`{"mcpServers":{"broker":{"url":"http://127.0.0.1:1/mcp"}}}`)
 
-	planEffective, err := resolveTaskEffectiveMcpConfig("claude", permission, planTask.Agent.McpConfig, overlay, slog.Default())
+	planEffective, err := resolveTaskEffectiveMcpConfig("claude", "test", permission, planTask.Agent.McpConfig, overlay, slog.Default())
 	if err != nil {
 		t.Fatalf("plan effective MCP config: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestPlanModeMcpConfigIsIsolated(t *testing.T) {
 
 	// Execute mode must keep both merge layers, so the assertion above cannot
 	// pass by the branch never running at all.
-	executeEffective, err := resolveTaskEffectiveMcpConfig("claude", agent.PermissionModeExecute, planTask.Agent.McpConfig, overlay, slog.Default())
+	executeEffective, err := resolveTaskEffectiveMcpConfig("claude", "test", agent.PermissionModeExecute, planTask.Agent.McpConfig, overlay, slog.Default())
 	if err != nil {
 		t.Fatalf("execute effective MCP config: %v", err)
 	}

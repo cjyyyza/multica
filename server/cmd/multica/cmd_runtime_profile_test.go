@@ -35,6 +35,7 @@ func newProfileListTestCmd() *cobra.Command {
 
 func newProfileCreateTestCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "create"}
+	cmd.Flags().String("daemon-id", "", "")
 	addCommonProfileFlags(cmd)
 	cmd.Flags().String("protocol-family", "", "")
 	cmd.Flags().String("runtime-type", "", "")
@@ -47,6 +48,7 @@ func newProfileCreateTestCmd() *cobra.Command {
 
 func newProfileUpdateTestCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "update"}
+	cmd.Flags().String("daemon-id", "", "")
 	addCommonProfileFlags(cmd)
 	cmd.Flags().String("display-name", "", "")
 	cmd.Flags().String("command-name", "", "")
@@ -111,6 +113,7 @@ func TestRunRuntimeProfileCreate(t *testing.T) {
 	testenv.SetHome(t, t.TempDir())
 	t.Setenv("MULTICA_TOKEN", "test-token")
 	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("MULTICA_DAEMON_ID", "local-machine")
 
 	var gotMethod, gotPath string
 	var gotBody map[string]any
@@ -132,6 +135,9 @@ func TestRunRuntimeProfileCreate(t *testing.T) {
 	if err := runRuntimeProfileCreate(cmd, nil); err != nil {
 		t.Fatalf("runRuntimeProfileCreate: %v", err)
 	}
+	if gotBody["daemon_id"] != "local-machine" {
+		t.Fatalf("wrong machine binding: %#v", gotBody)
+	}
 	if gotMethod != http.MethodPost {
 		t.Errorf("method = %s, want POST", gotMethod)
 	}
@@ -150,6 +156,13 @@ func TestRunRuntimeProfileCreate(t *testing.T) {
 	// 'workspace'), so it must never be sent.
 	if _, present := gotBody["visibility"]; present {
 		t.Errorf("visibility must not be sent by the CLI, got %#v", gotBody["visibility"])
+	}
+	_ = cmd.Flags().Set("daemon-id", "selected-machine")
+	if err := runRuntimeProfileCreate(cmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if gotBody["daemon_id"] != "selected-machine" {
+		t.Fatalf("explicit machine ignored: %#v", gotBody)
 	}
 }
 
@@ -213,6 +226,15 @@ func TestRunRuntimeProfileUpdateOnlySendsChangedFlags(t *testing.T) {
 	}
 	if _, ok := gotBody["visibility"]; ok {
 		t.Errorf("visibility should not be sent when unchanged: %#v", gotBody)
+	}
+	bind := newProfileUpdateTestCmd()
+	_ = bind.Flags().Set("daemon-id", "keep-machine")
+	gotBody = nil
+	if err := runRuntimeProfileUpdate(bind, []string{"prof-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBody) != 1 || gotBody["daemon_id"] != "keep-machine" {
+		t.Fatalf("binding-only update = %#v", gotBody)
 	}
 }
 

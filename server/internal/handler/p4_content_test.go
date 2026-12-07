@@ -87,7 +87,7 @@ func TestP4ContentRequestRoundTripAndIsolation(t *testing.T) {
 	if pending.Status != "pending" || notifier.count() != 2 {
 		t.Fatalf("unclaimed read did not reissue its wakeup: status=%s hints=%d", pending.Status, notifier.count())
 	}
-	ack, _, err := h.processHeartbeat(t.Context(), runtime, true)
+	ack, _, err := h.processHeartbeat(t.Context(), runtime, protocol.DaemonHeartbeatRequestPayload{RuntimeID: runtime, SupportsBatchImport: true})
 	if err != nil || ack.PendingP4Content == nil || ack.PendingP4Content.ID != request.ID {
 		t.Fatalf("heartbeat did not dispatch content: ack=%+v, error=%v", ack, err)
 	}

@@ -292,7 +292,7 @@ func authenticateServiceToken(w http.ResponseWriter, r *http.Request, next http.
 			return
 		}
 		resolvedUserID := uuidToString(user.ID)
-		if rejectTemporarilyDisabledUser(w, r, resolvedUserID, user.Email, ActorSourceServiceToken) {
+		if rejectDeniedUser(w, r, resolvedUserID, user.Email, ActorSourceServiceToken) {
 			return
 		}
 

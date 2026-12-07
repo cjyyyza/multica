@@ -8,6 +8,7 @@ import { slackInstallationsOptions } from "@multica/core/slack";
 import { dingtalkInstallationsOptions } from "@multica/core/dingtalk";
 import { wecomInstallationsOptions } from "@multica/core/wecom";
 import { popoInstallationsOptions } from "@multica/core/popo";
+import { weixinInstallationsOptions } from "@multica/core/weixin";
 import { telegramInstallationsOptions } from "@multica/core/telegram";
 import type {
   Agent,
@@ -17,6 +18,7 @@ import type {
   WecomInstallation,
   TelegramInstallation,
   PopoInstallation,
+  WeixinInstallation,
 } from "@multica/core/types";
 import type { ChannelIntegration } from "./settings-navigation";
 
@@ -26,7 +28,8 @@ export type ChannelConnection =
   | { channel: "dingtalk"; installation: DingTalkInstallation }
   | { channel: "wecom"; installation: WecomInstallation }
   | { channel: "telegram"; installation: TelegramInstallation }
-  | { channel: "popo"; installation: PopoInstallation };
+  | { channel: "popo"; installation: PopoInstallation }
+  | { channel: "weixin"; installation: WeixinInstallation };
 
 export function channelChatLink(
   connection: ChannelConnection,
@@ -60,7 +63,8 @@ export function useMessagingChannels() {
   const wecom = useQuery({ ...wecomInstallationsOptions(wsId), enabled });
   const telegram = useQuery({ ...telegramInstallationsOptions(wsId), enabled });
   const popo = useQuery({ ...popoInstallationsOptions(wsId), enabled });
-  const queries = { lark, slack, dingtalk, wecom, telegram, popo };
+  const weixin = useQuery({ ...weixinInstallationsOptions(wsId), enabled });
+  const queries = { lark, slack, dingtalk, wecom, telegram, popo, weixin };
   const connections: ChannelConnection[] = [
     ...(lark.data?.installations ?? []).map((installation) => ({
       channel: "lark" as const,
@@ -78,7 +82,14 @@ export function useMessagingChannels() {
       channel: "wecom" as const,
       installation,
     })),
-    ...(popo.data?.installations ?? []).map((installation) => ({ channel: "popo" as const, installation })),
+    ...(popo.data?.installations ?? []).map((installation) => ({
+      channel: "popo" as const,
+      installation,
+    })),
+    ...(weixin.data?.installations ?? []).map((installation) => ({
+      channel: "weixin" as const,
+      installation,
+    })),
     ...(telegram.data?.installations ?? []).map((installation) => ({
       channel: "telegram" as const,
       installation,
@@ -88,7 +99,10 @@ export function useMessagingChannels() {
   const canManage = (channel: ChannelIntegration, agent: Agent) =>
     !!member &&
     (isAdmin ||
-      ((channel === "lark" || channel === "dingtalk" || channel === "popo") &&
+      ((channel === "lark" ||
+        channel === "dingtalk" ||
+        channel === "popo" ||
+        channel === "weixin") &&
         agent.owner_id === userId));
   const available = (channel: ChannelIntegration) =>
     queries[channel].data?.configured === true &&

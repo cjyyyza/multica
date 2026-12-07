@@ -80,6 +80,16 @@ func createWakeupTaskFromReceipts(ctx context.Context, q *db.Queries, params cre
 		}
 		leader = pgtype.Bool{Bool: squadID.Valid, Valid: true}
 	}
+	usageSquadID := squadID
+	if !usageSquadID.Valid && w.SourceTaskID.Valid {
+		if srcTask, srcErr := q.GetAgentTask(ctx, w.SourceTaskID); srcErr == nil {
+			if srcTask.UsageSquadID.Valid {
+				usageSquadID = srcTask.UsageSquadID
+			} else if srcTask.SquadID.Valid {
+				usageSquadID = srcTask.SquadID
+			}
+		}
+	}
 	return q.CreateWakeupTask(ctx, db.CreateWakeupTaskParams{
 		ID: dbid.NewV7(), AgentID: w.AgentID, RuntimeID: params.Agent.RuntimeID, IssueID: w.IssueID,
 		Priority: priorityToInt(params.Issue.Priority), TriggerCommentID: triggerCommentID, CoalescedCommentIds: params.CoalescedCommentIDs,
@@ -88,6 +98,6 @@ func createWakeupTaskFromReceipts(ctx context.Context, q *db.Queries, params cre
 		OriginatorSource: pgtype.Text{String: "trigger_owner", Valid: true}, TriggerEvidenceKind: pgtype.Text{String: "issue_wakeup", Valid: true},
 		TriggerEvidenceRefID: w.ID, DelegatedFromTaskID: delegatedFromTaskID, WakeupContext: contextJSON,
 		RuntimeMcpOverlay: params.Overlay.Overlay, RuntimeConnectedApps: params.Overlay.ConnectedApps,
-		SquadID: squadID, IsLeaderTask: leader,
+		SquadID: squadID, UsageSquadID: usageSquadID, IsLeaderTask: leader,
 	})
 }

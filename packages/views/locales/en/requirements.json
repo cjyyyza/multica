@@ -55,7 +55,7 @@
     "external_submission": "Externally submitted",
     "planned_by_agent": "Planned by agent {{name}}",
     "planned_by_leader": "Planned by squad leader {{name}}",
-    "loading_squad": "Loading squad…"
+    "loading_squad": "Loading squad..."
   },
   "approval": {
     "title": "Approve requirement",

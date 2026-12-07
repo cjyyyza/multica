@@ -165,7 +165,7 @@ func runRequirementCandidate(cmd *cobra.Command, args []string) error {
 	defer cancel()
 	body := map[string]any{"expectedRevision": revision, "snapshot": snapshot}
 	var result json.RawMessage
-	if err := client.PostJSONWithHeaders(ctx, requirementCLIPath(client, args[0], "/candidates"), body, &result, map[string]string{"Idempotency-Key": key}); err != nil {
+	if _, err := client.PostJSONWithHeaders(ctx, requirementCLIPath(client, args[0], "/candidates"), body, map[string]string{"Idempotency-Key": key}, &result); err != nil {
 		return fmt.Errorf("submit requirement candidate: %w", err)
 	}
 	output, _ := cmd.Flags().GetString("output")
@@ -240,7 +240,7 @@ func runRequirementBlock(cmd *cobra.Command, args []string) error {
 	ctx, cancel := cli.APIContext(context.Background())
 	defer cancel()
 	var result requirementBlockCLIResponse
-	if err := client.PostJSONWithHeaders(ctx, path, body, &result, map[string]string{"Idempotency-Key": key}); err != nil {
+	if _, err := client.PostJSONWithHeaders(ctx, path, body, map[string]string{"Idempotency-Key": key}, &result); err != nil {
 		return fmt.Errorf("block requirement: %w", err)
 	}
 	output, _ := cmd.Flags().GetString("output")

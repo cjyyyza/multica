@@ -267,7 +267,7 @@ func TestPlanClaimStripsToolsAndTaskTokenPolicy(t *testing.T) {
 	// only prove a policy that production cannot reach.
 	daemonRouter := chi.NewRouter()
 	daemonRouter.Route("/api/daemon", func(r chi.Router) {
-		r.Use(middleware.DaemonAuth(testHandler.Queries, nil, nil, nil))
+		r.Use(middleware.DaemonAuth(testHandler.Queries, nil, nil))
 		r.Post("/tasks/{taskId}/complete", ok)
 		r.Post("/tasks/{id}/plugin-hooks", ok)
 		r.Get("/tasks/{id}/plugin-mcp/{contributionId}/credential", ok)

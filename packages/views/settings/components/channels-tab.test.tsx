@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("./use-messaging-channels", () => ({
   useMessagingChannels: () => ({
     wsId: "ws-1", isAdmin: true, connections: [], available: () => true,
-    queries: Object.fromEntries(["lark", "slack", "dingtalk", "wecom", "telegram", "popo"].map((channel) => [channel, { data: { configured: true }, isPending: false, isError: false }])),
+    queries: Object.fromEntries(["lark", "slack", "dingtalk", "wecom", "telegram", "popo", "weixin"].map((channel) => [channel, { data: { configured: true }, isPending: false, isError: false }])),
   }),
 }));
 vi.mock("./popo-tab", () => ({ PopoTab: () => <div>POPO bridge and member bindings</div> }));

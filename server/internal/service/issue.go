@@ -5,18 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/multica-ai/multica/server/internal/attribution"
 	"log/slog"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/multica-ai/multica/server/internal/attribution"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/analytics"
-	"github.com/multica-ai/multica/server/internal/entitlement"
 	"github.com/multica-ai/multica/server/internal/events"
+	"github.com/multica-ai/multica/server/internal/fieldlimit"
 	"github.com/multica-ai/multica/server/internal/integrations/yixiezuo"
 	"github.com/multica-ai/multica/server/internal/issueguard"
 	"github.com/multica-ai/multica/server/internal/issueposition"
@@ -47,9 +48,6 @@ type IssueService struct {
 	// Metrics as "PostHog only", so leaving it unset is safe.
 	Metrics     *obsmetrics.BusinessMetrics
 	TaskService *TaskService
-	// Entitlements supplies Cloud's effective issue-count instruction. Nil is
-	// the self-hosted unlimited path.
-	Entitlements entitlement.Provider
 }
 
 func NewIssueService(q *db.Queries, tx TxStarter, bus *events.Bus, ac analytics.Client, ts *TaskService) *IssueService {
@@ -66,6 +64,7 @@ func NewIssueService(q *db.Queries, tx TxStarter, bus *events.Bus, ac analytics.
 // to IssueService.Create. The handler owns the parsing step that turns its
 // request payload into this struct; the service stays transport-agnostic.
 type IssueCreateParams struct {
+	BlockedBy     []pgtype.UUID
 	WorkspaceID   pgtype.UUID
 	Title         string
 	Description   pgtype.Text
@@ -258,12 +257,10 @@ type IssueCreateResult struct {
 	assignedTask     db.AgentTaskQueue
 }
 
-type IssueCreatePreparation struct {
-	IssueCountPolicy IssueCountPolicy
-}
+type IssueCreatePreparation struct{}
 
-func (s *IssueService) prepareIssueCreate(ctx context.Context, p IssueCreateParams) IssueCreatePreparation {
-	return IssueCreatePreparation{IssueCountPolicy: ResolveIssueCountPolicy(ctx, s.Entitlements, p.WorkspaceID)}
+func (s *IssueService) prepareIssueCreate(context.Context, IssueCreateParams) IssueCreatePreparation {
+	return IssueCreatePreparation{}
 }
 
 // Create is the entry point every creator shares. It runs the pipeline below and
@@ -273,7 +270,7 @@ func (s *IssueService) prepareIssueCreate(ctx context.Context, p IssueCreatePara
 //
 // A healthy create is byte-identical to before this existed — the allocation
 // query is untouched and nothing extra is read on the way through. The collision
-// is the signal: AllocateIssueNumber bumps the counter inside the same
+// is the signal: IncrementIssueCounter bumps the counter inside the same
 // transaction as the INSERT, so the unique violation rolls the increment back
 // too and every later create in that workspace retries the same taken number
 // forever. Moving the counter first is what makes the second attempt land on a
@@ -284,6 +281,13 @@ func (s *IssueService) prepareIssueCreate(ctx context.Context, p IssueCreatePara
 // savepoint has to be established before the statement that might fail, so every
 // successful create would pay for it too.
 func (s *IssueService) Create(ctx context.Context, p IssueCreateParams, opts IssueCreateOpts) (IssueCreateResult, error) {
+	// PostgreSQL TEXT rejects NUL, which survives a JSON round trip. Cleaned
+	// here so every create entry stores the same text.
+	p.Title = util.SanitizeTextForPostgres(p.Title)
+	p.Description.String = util.SanitizeTextForPostgres(p.Description.String)
+	if err := fieldlimit.CheckIssueDescription(p.Description.String, ""); err != nil {
+		return IssueCreateResult{}, err
+	}
 	res, err := s.createOnce(ctx, p, opts)
 	if err == nil {
 		return res, nil
@@ -328,8 +332,7 @@ func (s *IssueService) createOnce(ctx context.Context, p IssueCreateParams, opts
 // caller's transaction. It never commits or performs post-commit side effects.
 // Parent, project, label, property, duplicate, and requirement gates are shared
 // by HTTP, channel, agent, and embedded service callers.
-func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateParams, opts IssueCreateOpts, prep IssueCreatePreparation) (IssueCreateResult, error) {
-	issueCountPolicy := prep.IssueCountPolicy
+func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateParams, opts IssueCreateOpts, _ IssueCreatePreparation) (IssueCreateResult, error) {
 	qtx := s.Queries.WithTx(tx)
 	if p.Yixiezuo != nil {
 		source := p.Yixiezuo.Source
@@ -383,6 +386,11 @@ func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateP
 
 	if p.Yixiezuo != nil {
 		if err := s.prepareYixiezuoIssue(ctx, tx, qtx, &p); err != nil {
+			return IssueCreateResult{}, err
+		}
+	}
+	if len(p.BlockedBy) > 0 || p.Stage.Valid {
+		if err := qtx.LockIssueBlockerGraph(ctx, p.WorkspaceID); err != nil {
 			return IssueCreateResult{}, err
 		}
 	}
@@ -508,7 +516,7 @@ func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateP
 		return IssueCreateResult{DuplicateIssue: &dup}, ErrActiveDuplicate
 	}
 
-	issueNumber, err := AllocateIssueNumber(ctx, qtx, p.WorkspaceID, issueCountPolicy)
+	issueNumber, err := qtx.IncrementIssueCounter(ctx, p.WorkspaceID)
 	if err != nil {
 		return IssueCreateResult{}, fmt.Errorf("allocate issue number: %w", err)
 	}
@@ -618,6 +626,12 @@ func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateP
 		}
 		issue, err = qtx.GetIssueInWorkspace(ctx, db.GetIssueInWorkspaceParams{WorkspaceID: p.WorkspaceID, ID: issue.ID})
 		if err != nil {
+			return IssueCreateResult{}, err
+		}
+	}
+
+	for _, blockerID := range p.BlockedBy {
+		if err = AddIssueBlocker(ctx, qtx, p.WorkspaceID, issue.ID, blockerID, p.CreatorType, p.CreatorID); err != nil {
 			return IssueCreateResult{}, err
 		}
 	}
@@ -1269,6 +1283,10 @@ func (s *IssueService) shouldEnqueueAgentTaskWithQueries(ctx context.Context, q 
 	if issue.TriageState.Valid || issuestatus.Effective(ctx, q, issue.WorkspaceID, issue.Status) == "backlog" {
 		return false
 	}
+	blocked, err := q.HasOpenIssueBlockers(ctx, db.HasOpenIssueBlockersParams{WorkspaceID: issue.WorkspaceID, IssueID: issue.ID})
+	if err != nil || blocked {
+		return false
+	}
 	return isAgentAssigneeReadyWithQueries(ctx, s.runtimeLookup(q), issue)
 }
 
@@ -1300,6 +1318,10 @@ func agentAssigneeVerdict(ctx context.Context, lookup RuntimeLookup, issue db.Is
 
 func (s *IssueService) shouldEnqueueSquadLeaderOnAssign(ctx context.Context, issue db.Issue) bool {
 	if issue.TriageState.Valid || issuestatus.Effective(ctx, s.Queries, issue.WorkspaceID, issue.Status) == "backlog" {
+		return false
+	}
+	blocked, err := s.Queries.HasOpenIssueBlockers(ctx, db.HasOpenIssueBlockersParams{WorkspaceID: issue.WorkspaceID, IssueID: issue.ID})
+	if err != nil || blocked {
 		return false
 	}
 	return s.isSquadLeaderReady(ctx, issue)

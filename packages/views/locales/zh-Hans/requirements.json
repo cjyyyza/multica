@@ -55,7 +55,7 @@
     "external_submission": "外部提交",
     "planned_by_agent": "由智能体 {{name}} 规划",
     "planned_by_leader": "由小队队长 {{name}} 规划",
-    "loading_squad": "正在加载小队…"
+    "loading_squad": "正在加载小队..."
   },
   "approval": {
     "title": "批准需求",

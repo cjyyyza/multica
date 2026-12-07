@@ -183,7 +183,16 @@ export interface IssueDuplicateOf {
   status: IssueStatus;
 }
 
+export interface IssueBlocker extends IssueDuplicateOf {
+ via: "manual" | "stage" | string;
+ closed: boolean;
+}
+
 export interface Issue {
+ blocked_by?: IssueBlocker[];
+ blocked_count?: number;
+ /** The issues waiting on this one. Only the detail read carries it. */
+ blocking?: IssueBlocker[];
   id: string;
   workspace_id: string;
   number: number;
@@ -249,6 +258,8 @@ export interface Issue {
    * this id instead of routing through the source chat session when present.
    */
   requirement_id?: string | null;
+  /** Moves only when the description changes; absent on older backends. */
+  description_revision?: number;
   /**
    * Null until the server's historical activity backfill reaches this row.
    * This RFC3339 timestamp may include sub-second precision while legacy

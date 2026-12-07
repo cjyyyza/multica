@@ -5,7 +5,10 @@ import { renderWithI18n } from "../../test/i18n";
 import { YixiezuoImportForm } from "./yixiezuo-import";
 const mocks = vi.hoisted(() => ({ preview: vi.fn(), imported: vi.fn(), push: vi.fn(), snapshot: null as unknown, options: [] as unknown[] }));
 vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws" }));
-vi.mock("@multica/core/paths", () => ({ useWorkspacePaths: () => ({ issueDetail: (id: string) => "/issues/" + id }) }));
+vi.mock("@multica/core/paths", () => ({
+  issueRouteRef: (issue: { id: string; identifier?: string | null }) => issue.identifier ?? issue.id,
+  useWorkspacePaths: () => ({ issueDetail: (id: string) => "/issues/" + id }),
+}));
 vi.mock("../../navigation", () => ({ useNavigation: () => ({ push: mocks.push }) }));
 vi.mock("@multica/ui/markdown", () => ({ Markdown: ({ children }: { children: string }) => <div>{children}</div> }));
 vi.mock("@multica/core/api", () => ({ api: { previewYixiezuoIssue: (...args: unknown[]) => mocks.preview(...args), importYixiezuoIssue: (...args: unknown[]) => mocks.imported(...args) } }));

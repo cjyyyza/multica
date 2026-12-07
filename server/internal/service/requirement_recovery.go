@@ -343,7 +343,10 @@ func (s *IssueWakeupService) rearmRequirementWakeup(ctx context.Context, q *db.Q
 		}
 		receipts = append(receipts, receipt)
 	}
-	overlay := s.Tasks.buildRuntimeMCPOverlay(ctx, next.CreatedBy, agent)
+	overlay, err := s.Tasks.buildRuntimeMCPOverlay(ctx, next.CreatedBy, agent)
+	if err != nil {
+		return result, err
+	}
 	task, _, err := createRequirementRecoveryTask(ctx, q, issue, next, agent, overlay, receipts, parentTaskID)
 	if err != nil {
 		return result, err

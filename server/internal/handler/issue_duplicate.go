@@ -165,6 +165,7 @@ func liveDuplicateMark(status string, id pgtype.UUID) *string {
 // ListIssueDuplicates returns both sides of an issue's duplicate relation: the
 // original it duplicates, if any, and the issues marked as its duplicates.
 func (h *Handler) ListIssueDuplicates(w http.ResponseWriter, r *http.Request) {
+	r = h.withBlockerViewer(r)
 	issue, ok := h.loadIssueForUser(w, r, chi.URLParam(r, "id"))
 	if !ok {
 		return
@@ -174,6 +175,7 @@ func (h *Handler) ListIssueDuplicates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prefix := h.getIssuePrefix(r.Context(), issue.WorkspaceID)
+
 
 	var duplicateOf *IssueResponse
 	if issue.Status == issuestatus.Cancelled && issue.DuplicateOfIssueID.Valid {
@@ -210,7 +212,7 @@ func (h *Handler) ListIssueDuplicates(w http.ResponseWriter, r *http.Request) {
 	if duplicateOf != nil {
 		ids = append(ids, parseUUID(duplicateOf.ID))
 	}
-	fill := h.newIssueResponseFiller(r.Context(), issue.WorkspaceID, hidden, ids)
+	fill := h.newStatusCategoryFiller(r.Context(), issue.WorkspaceID, hidden, nil, ids...)
 	fill(duplicateOf)
 	duplicates := make([]IssueResponse, 0, len(rows))
 	for _, row := range rows {

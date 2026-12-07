@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronRight, MoreHorizontal, Plus } from "@multica/ui/icons";
 import type { RequirementDetail } from "@multica/core/requirements";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { issueRouteRef, useWorkspacePaths } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import {
   DropdownMenu,
@@ -127,7 +127,9 @@ export function RequirementStageRail({
     }
   }
 
-  const issueHref = detail.issueId ? paths.issueDetail(detail.issueId) : null;
+  const issueHref = detail.issueId
+    ? paths.issueDetail(issueRouteRef({ id: detail.issueId, identifier: detail.issue?.identifier }))
+    : null;
   const openIssue = issueHref && context === "chat" && !cancelled && (detail.state === "executing" || detail.state === "blocked")
     ? <Button render={<AppLink href={issueHref} />}>{t(($) => $.panel.open_issue)}</Button>
     : null;

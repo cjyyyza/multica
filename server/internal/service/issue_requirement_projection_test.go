@@ -30,6 +30,9 @@ func (requirementProjectionErrorQuerier) SeedIssueStatusEntries(context.Context,
 func (requirementProjectionErrorQuerier) ListIssueStatusKeysByCategories(context.Context, db.ListIssueStatusKeysByCategoriesParams) ([]string, error) {
 	panic("unexpected status keys")
 }
+func (requirementProjectionErrorQuerier) ListIssueBlockers(context.Context, db.ListIssueBlockersParams) ([]db.ListIssueBlockersRow, error) {
+	return nil, nil
+}
 
 func TestIssueToMapResolvedOmitsRequirementIDOnLookupFailure(t *testing.T) {
 	issue := db.Issue{Status: "in_progress"}

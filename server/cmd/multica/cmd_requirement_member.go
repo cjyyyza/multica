@@ -148,7 +148,7 @@ func requirementMemberPost(cmd *cobra.Command, pathFor func(*cli.APIClient) stri
 	ctx, cancel := cli.APIContext(cmd.Context())
 	defer cancel()
 	var raw json.RawMessage
-	if err := client.PostJSONWithHeaders(ctx, path, body, &raw, map[string]string{"Idempotency-Key": key}); err != nil {
+	if _, err := client.PostJSONWithHeaders(ctx, path, body, map[string]string{"Idempotency-Key": key}, &raw); err != nil {
 		return err
 	}
 	detailRaw := raw

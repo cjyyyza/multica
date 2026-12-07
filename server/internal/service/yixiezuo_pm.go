@@ -165,8 +165,7 @@ func (s *IssueService) SyncYixiezuoPM(ctx context.Context, p PMSyncParams) (PMSy
 		if err := GateRequirementIssueSourceCreation(ctx, q, p.WorkspaceID, p.Source.Source); err != nil {
 			return out, err
 		}
-		policy := ResolveIssueCountPolicy(ctx, s.Entitlements, p.WorkspaceID)
-		number, err := AllocateIssueNumber(ctx, q, p.WorkspaceID, policy)
+		number, err := q.IncrementIssueCounter(ctx, p.WorkspaceID)
 		if err != nil {
 			return out, err
 		}

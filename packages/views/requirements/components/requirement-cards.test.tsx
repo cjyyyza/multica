@@ -154,7 +154,7 @@ describe("RequirementApprovalCard", () => {
       listSquads: vi.fn().mockReturnValue(pending),
     });
     await userEvent.click(screen.getByRole("button", { name: "Review and approve" }));
-    expect(screen.getByText("Loading squad…")).toBeInTheDocument();
+    expect(screen.getByText("Loading squad...")).toBeInTheDocument();
     expect(screen.queryByText(/Unknown squad/)).not.toBeInTheDocument();
     await act(async () => { resolveSquads([{ id: "squad-1", name: "Delivery squad" }]); });
     expect(await screen.findByText("Delivery squad")).toBeInTheDocument();
@@ -847,6 +847,6 @@ describe("Requirement stage rail", () => {
     expect(screen.queryByRole("link", { name: "Open Issue" })).not.toBeInTheDocument();
 
     renderPanel(detail, { context: "chat" });
-    expect(screen.getByRole("link", { name: "Open Issue" })).toHaveAttribute("href", "/acme/issues/issue-1");
+    expect(screen.getByRole("link", { name: "Open Issue" })).toHaveAttribute("href", "/acme/issues/MUL-1");
   });
 });

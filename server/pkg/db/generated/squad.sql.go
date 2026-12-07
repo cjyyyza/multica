@@ -46,7 +46,7 @@ func (q *Queries) AddSquadMember(ctx context.Context, arg AddSquadMemberParams) 
 const archiveSquad = `-- name: ArchiveSquad :one
 UPDATE squad SET archived_at = now(), archived_by = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks
+RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks
 `
 
 type ArchiveSquadParams struct {
@@ -70,6 +70,7 @@ func (q *Queries) ArchiveSquad(ctx context.Context, arg ArchiveSquadParams) (Squ
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
@@ -150,7 +151,7 @@ func (q *Queries) CountSquadMembers(ctx context.Context, squadID pgtype.UUID) (i
 const createSquad = `-- name: CreateSquad :one
 INSERT INTO squad (workspace_id, name, description, leader_id, creator_id, avatar_url, max_concurrent_tasks)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks
+RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks
 `
 
 type CreateSquadParams struct {
@@ -187,9 +188,32 @@ func (q *Queries) CreateSquad(ctx context.Context, arg CreateSquadParams) (Squad
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
+}
+
+const deleteSquadMembersByMember = `-- name: DeleteSquadMembersByMember :exec
+DELETE FROM squad_member AS sm
+USING squad AS s
+WHERE sm.squad_id = s.id
+  AND s.workspace_id = $1
+  AND sm.member_type = 'member'
+  AND sm.member_id = $2
+`
+
+type DeleteSquadMembersByMemberParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+}
+
+// Squad membership carries no FK to member, so member removal must prune it in
+// the same application transaction: a re-invited user must not rejoin squads
+// silently. Scoped to the workspace so the user's squads elsewhere survive.
+func (q *Queries) DeleteSquadMembersByMember(ctx context.Context, arg DeleteSquadMembersByMemberParams) error {
+	_, err := q.db.Exec(ctx, deleteSquadMembersByMember, arg.WorkspaceID, arg.UserID)
+	return err
 }
 
 const getEffectiveSquadConcurrencyForTask = `-- name: GetEffectiveSquadConcurrencyForTask :one
@@ -219,7 +243,7 @@ func (q *Queries) GetEffectiveSquadConcurrencyForTask(ctx context.Context, taskI
 }
 
 const getSquad = `-- name: GetSquad :one
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad WHERE id = $1
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad WHERE id = $1
 `
 
 func (q *Queries) GetSquad(ctx context.Context, id pgtype.UUID) (Squad, error) {
@@ -238,13 +262,14 @@ func (q *Queries) GetSquad(ctx context.Context, id pgtype.UUID) (Squad, error) {
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
 }
 
 const getSquadByAssignee = `-- name: GetSquadByAssignee :one
-SELECT s.id, s.workspace_id, s.name, s.description, s.leader_id, s.creator_id, s.created_at, s.updated_at, s.archived_at, s.archived_by, s.avatar_url, s.instructions, s.max_concurrent_tasks FROM squad s WHERE s.id = $1 AND s.workspace_id = $2
+SELECT s.id, s.workspace_id, s.name, s.description, s.leader_id, s.creator_id, s.created_at, s.updated_at, s.archived_at, s.archived_by, s.avatar_url, s.instructions, s.handoff_mode, s.max_concurrent_tasks FROM squad s WHERE s.id = $1 AND s.workspace_id = $2
 `
 
 type GetSquadByAssigneeParams struct {
@@ -269,13 +294,14 @@ func (q *Queries) GetSquadByAssignee(ctx context.Context, arg GetSquadByAssignee
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
 }
 
 const getSquadInWorkspace = `-- name: GetSquadInWorkspace :one
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad WHERE id = $1 AND workspace_id = $2
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad WHERE id = $1 AND workspace_id = $2
 `
 
 type GetSquadInWorkspaceParams struct {
@@ -299,6 +325,7 @@ func (q *Queries) GetSquadInWorkspace(ctx context.Context, arg GetSquadInWorkspa
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
@@ -325,7 +352,7 @@ func (q *Queries) IsSquadMember(ctx context.Context, arg IsSquadMemberParams) (b
 }
 
 const listAllSquads = `-- name: ListAllSquads :many
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad WHERE workspace_id = $1 ORDER BY created_at ASC
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad WHERE workspace_id = $1 ORDER BY created_at ASC
 `
 
 func (q *Queries) ListAllSquads(ctx context.Context, workspaceID pgtype.UUID) ([]Squad, error) {
@@ -350,6 +377,7 @@ func (q *Queries) ListAllSquads(ctx context.Context, workspaceID pgtype.UUID) ([
 			&i.ArchivedBy,
 			&i.AvatarUrl,
 			&i.Instructions,
+			&i.HandoffMode,
 			&i.MaxConcurrentTasks,
 		); err != nil {
 			return nil, err
@@ -363,26 +391,10 @@ func (q *Queries) ListAllSquads(ctx context.Context, workspaceID pgtype.UUID) ([
 }
 
 const listInvolvedSquadIDs = `-- name: ListInvolvedSquadIDs :many
-SELECT sm.squad_id
-  FROM squad_member sm
-  JOIN squad s ON s.id = sm.squad_id
- WHERE s.workspace_id = $1
-   AND sm.member_type = 'member'
-   AND sm.member_id   = $2
-UNION
 SELECT s.id
   FROM squad s
   JOIN agent a ON a.id = s.leader_id
  WHERE s.workspace_id = $1
-   AND a.workspace_id = $1
-   AND a.owner_id     = $2
-UNION
-SELECT sm.squad_id
-  FROM squad_member sm
-  JOIN squad s ON s.id = sm.squad_id
-  JOIN agent a ON a.id = sm.member_id
- WHERE s.workspace_id = $1
-   AND sm.member_type = 'agent'
    AND a.workspace_id = $1
    AND a.owner_id     = $2
 `
@@ -392,9 +404,8 @@ type ListInvolvedSquadIDsParams struct {
 	UserID      pgtype.UUID `json:"user_id"`
 }
 
-// Squads whose issues count as the user's agents' work: the user is a member,
-// or an agent they own leads or is a member. Must match the squad branch of
-// issueTableInvolvedPredicate.
+// Squads whose issues count as the user's agents' work: squads led by an agent
+// the user owns. Must match the squad branch of issueTableInvolvedPredicate.
 func (q *Queries) ListInvolvedSquadIDs(ctx context.Context, arg ListInvolvedSquadIDsParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listInvolvedSquadIDs, arg.WorkspaceID, arg.UserID)
 	if err != nil {
@@ -403,11 +414,11 @@ func (q *Queries) ListInvolvedSquadIDs(ctx context.Context, arg ListInvolvedSqua
 	defer rows.Close()
 	items := []pgtype.UUID{}
 	for rows.Next() {
-		var squad_id pgtype.UUID
-		if err := rows.Scan(&squad_id); err != nil {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, squad_id)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -735,7 +746,7 @@ func (q *Queries) ListSquadMembers(ctx context.Context, squadID pgtype.UUID) ([]
 }
 
 const listSquads = `-- name: ListSquads :many
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad WHERE workspace_id = $1 AND archived_at IS NULL ORDER BY created_at ASC
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad WHERE workspace_id = $1 AND archived_at IS NULL ORDER BY created_at ASC
 `
 
 func (q *Queries) ListSquads(ctx context.Context, workspaceID pgtype.UUID) ([]Squad, error) {
@@ -760,6 +771,7 @@ func (q *Queries) ListSquads(ctx context.Context, workspaceID pgtype.UUID) ([]Sq
 			&i.ArchivedBy,
 			&i.AvatarUrl,
 			&i.Instructions,
+			&i.HandoffMode,
 			&i.MaxConcurrentTasks,
 		); err != nil {
 			return nil, err
@@ -773,7 +785,7 @@ func (q *Queries) ListSquads(ctx context.Context, workspaceID pgtype.UUID) ([]Sq
 }
 
 const listSquadsByMember = `-- name: ListSquadsByMember :many
-SELECT s.id, s.workspace_id, s.name, s.description, s.leader_id, s.creator_id, s.created_at, s.updated_at, s.archived_at, s.archived_by, s.avatar_url, s.instructions, s.max_concurrent_tasks FROM squad s
+SELECT s.id, s.workspace_id, s.name, s.description, s.leader_id, s.creator_id, s.created_at, s.updated_at, s.archived_at, s.archived_by, s.avatar_url, s.instructions, s.handoff_mode, s.max_concurrent_tasks FROM squad s
 JOIN squad_member sm ON sm.squad_id = s.id
 WHERE s.workspace_id = $1 AND sm.member_type = $2 AND sm.member_id = $3
 ORDER BY s.created_at ASC
@@ -808,6 +820,7 @@ func (q *Queries) ListSquadsByMember(ctx context.Context, arg ListSquadsByMember
 			&i.ArchivedBy,
 			&i.AvatarUrl,
 			&i.Instructions,
+			&i.HandoffMode,
 			&i.MaxConcurrentTasks,
 		); err != nil {
 			return nil, err
@@ -834,7 +847,7 @@ func (q *Queries) LockSquadClaimAdvisory(ctx context.Context, squadID pgtype.UUI
 }
 
 const lockSquadForAutopilotAssignment = `-- name: LockSquadForAutopilotAssignment :one
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad
 WHERE id = $1 AND workspace_id = $2
 FOR SHARE
 `
@@ -864,13 +877,14 @@ func (q *Queries) LockSquadForAutopilotAssignment(ctx context.Context, arg LockS
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
 }
 
 const lockSquadForUpdate = `-- name: LockSquadForUpdate :one
-SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks FROM squad
+SELECT id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks FROM squad
 WHERE id = $1 AND workspace_id = $2
 FOR UPDATE
 `
@@ -899,6 +913,7 @@ func (q *Queries) LockSquadForUpdate(ctx context.Context, arg LockSquadForUpdate
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err
@@ -974,9 +989,10 @@ UPDATE squad SET
         WHEN $7::boolean THEN NULL
         ELSE COALESCE($8, max_concurrent_tasks)
     END,
+    handoff_mode = COALESCE($9, handoff_mode),
     updated_at = now()
 WHERE id = $1
-RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, max_concurrent_tasks
+RETURNING id, workspace_id, name, description, leader_id, creator_id, created_at, updated_at, archived_at, archived_by, avatar_url, instructions, handoff_mode, max_concurrent_tasks
 `
 
 type UpdateSquadParams struct {
@@ -988,6 +1004,7 @@ type UpdateSquadParams struct {
 	Instructions            pgtype.Text `json:"instructions"`
 	ClearMaxConcurrentTasks bool        `json:"clear_max_concurrent_tasks"`
 	MaxConcurrentTasks      pgtype.Int4 `json:"max_concurrent_tasks"`
+	HandoffMode             pgtype.Text `json:"handoff_mode"`
 }
 
 // max_concurrent_tasks is tri-state: clear_max_concurrent_tasks wins and resets
@@ -1003,6 +1020,7 @@ func (q *Queries) UpdateSquad(ctx context.Context, arg UpdateSquadParams) (Squad
 		arg.Instructions,
 		arg.ClearMaxConcurrentTasks,
 		arg.MaxConcurrentTasks,
+		arg.HandoffMode,
 	)
 	var i Squad
 	err := row.Scan(
@@ -1018,6 +1036,7 @@ func (q *Queries) UpdateSquad(ctx context.Context, arg UpdateSquadParams) (Squad
 		&i.ArchivedBy,
 		&i.AvatarUrl,
 		&i.Instructions,
+		&i.HandoffMode,
 		&i.MaxConcurrentTasks,
 	)
 	return i, err

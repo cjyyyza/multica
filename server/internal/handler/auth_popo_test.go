@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/testutil"
+	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
 type fakePopoVerificationCodeSender struct {
@@ -48,12 +50,14 @@ func TestSendCodeThroughPopoCLI(t *testing.T) {
 			if sender.email != email {
 				t.Fatalf("POPO receiver = %q, want %q", sender.email, email)
 			}
-			stored, err := h.Queries.GetLatestVerificationCode(context.Background(), email)
+			stored, err := h.Queries.GetLatestVerificationCode(context.Background(), db.GetLatestVerificationCodeParams{
+				Email: email, Purpose: auth.VerificationPurposeLogin,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(stored.Code) != 6 || stored.Code != sender.code {
-				t.Fatalf("POPO code does not match the stored random code")
+			if stored.Code != "" || stored.CodeHash != auth.HashVerificationCode(email, sender.code) {
+				t.Fatalf("POPO code does not match the stored verification digest")
 			}
 			if tc.wantHTTPCode != http.StatusOK {
 				return

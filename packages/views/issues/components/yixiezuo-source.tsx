@@ -129,6 +129,7 @@ export function YixiezuoCardBadge({ issueId, externalId }: { issueId: string; ex
   // All visible imported cards share one small workspace query, not N snapshots.
   const { data } = useQuery(yixiezuoImportStatesOptions(wsId));
   const source = data?.find((entry) => entry.issue_id === issueId);
+  // eslint-disable-next-line no-restricted-syntax -- The title exposes only the external URL and source-system status, not product copy.
   return <span className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-caption text-muted-foreground" title={source ? `${source.source_url}\n${source.source_status}` : undefined}>
     <span>{t(($) => $.yixiezuo.source_issue, { id: externalId })}</span>
     {source && <span>{t(($) => $.yixiezuo.states[source.state])}</span>}

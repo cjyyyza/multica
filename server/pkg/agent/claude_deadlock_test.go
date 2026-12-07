@@ -98,6 +98,9 @@ func TestMain(m *testing.M) {
 			os.Exit(m.Run())
 		}
 		os.Exit(testenv.RunIsolated(m.Run))
+	case "resume_interrupted_turn":
+		runFakeClaudeResumeInterruptedTurn()
+		os.Exit(0)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown CLAUDE_FAKE_MODE: %q\n", mode)
 		os.Exit(2)
