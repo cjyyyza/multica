@@ -592,6 +592,7 @@ var preMigrationHooks = func() map[string]preMigrationHook {
 		"103_drop_legacy_daily_rollups":                         runTaskUsageHourlyHook,
 		"198_agent_task_attribution_strict_constraint_validate": runAttributionStrictHook,
 		"431_chat_explicit_origin_backfill":                     runChatOriginBackfillHook,
+		"668_issue_origin_weixin_chat_validate":                 widenIssueOriginConstraintBeforeValidate,
 	}
 	for version, index := range concurrentIndexCleanups {
 		hooks[version] = cleanupInvalidConcurrentIndexHook(index)
@@ -638,6 +639,33 @@ func refuseChannelChatRouteHistoryRollback(ctx context.Context, pool *pgxpool.Po
 
 func runChatOriginBackfillHook(ctx context.Context, pool *pgxpool.Pool) error {
 	_, err := chatoriginbackfill.Hook(ctx, pool, chatoriginbackfill.HookOptions{})
+	return err
+}
+
+// Migration 667 rebuilds issue.origin_type's CHECK and migration 668 validates
+// it. Upstream's list omits the fork's POPO and requirement origins, and a
+// database that applied an earlier build of 667 keeps that narrower
+// definition, so 668 fails on existing rows or leaves a trusted constraint
+// that rejects new ones. A higher-numbered migration cannot repair it because
+// the run stops at 668. Reinstall the fork's full value set before the
+// validate, mirroring the 198 attribution hook. The rebuild commits on the
+// pool before 668 runs, so the validation scan still does not hold the ACCESS
+// EXCLUSIVE lock.
+func widenIssueOriginConstraintBeforeValidate(ctx context.Context, pool *pgxpool.Pool) error {
+	return widenIssueOriginConstraint(ctx, pool)
+}
+
+type execQuerier interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+func widenIssueOriginConstraint(ctx context.Context, db execQuerier) error {
+	_, err := db.Exec(ctx, `
+		ALTER TABLE issue DROP CONSTRAINT IF EXISTS issue_origin_type_check;
+		ALTER TABLE issue ADD CONSTRAINT issue_origin_type_check
+			CHECK (origin_type IN ('autopilot', 'quick_create', 'lark_chat', 'slack_chat', 'agent_create', 'dingtalk_chat', 'wecom_chat', 'telegram_chat', 'popo_chat', 'requirement_chat', 'requirement_delegation', 'weixin_chat'))
+			NOT VALID
+	`)
 	return err
 }
 

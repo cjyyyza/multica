@@ -46,7 +46,10 @@ Resolve overlapping behavior before committing. Preserve the fork's POPO,
 upstream APIs and UI locations. Review automatically merged files as well as
 text conflicts. Regenerate sqlc after combining SQL changes; retain the full
 names of already published migrations because those names identify applied
-versions in `schema_migrations`. The published fork migrations and the exact
+versions in `schema_migrations`. When an upstream migration rebuilds a closed
+CHECK constraint on a column the fork also writes (for example
+`issue.origin_type`), include the fork's values in the rebuilt definition: a
+later 9xxx migration cannot repair a database where it was already recorded. The published fork migrations and the exact
 upstream names sharing their numbers are frozen in
 `server/internal/migrations/fork_history_test.go`; new migrations remain subject
 to the unique-number check.
