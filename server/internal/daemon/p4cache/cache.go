@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/p4depot"
+	"github.com/multica-ai/multica/server/internal/util"
 )
 
 // defaultP4Timeout is the fallback when no timeout is configured on the Cache.
@@ -151,6 +152,7 @@ func (c *Cache) commandAtContext(ctx context.Context, dir string, args ...string
 		return nil, fmt.Errorf("p4 is not installed on this machine (install the Helix p4 CLI and run `p4 login`): %w", err)
 	}
 	cmd := exec.CommandContext(ctx, c.p4bin(), args...)
+	util.HideChildConsole(cmd)
 	cmd.Env = os.Environ()
 	if strings.TrimSpace(dir) != "" {
 		cmd.Dir = dir

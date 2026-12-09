@@ -35,15 +35,14 @@ func TestHideAgentWindowSetsCreateNewConsole(t *testing.T) {
 	if !cmd.SysProcAttr.HideWindow {
 		t.Error("HideWindow should be true")
 	}
-	if cmd.SysProcAttr.CreationFlags&createNewConsole == 0 {
+	if cmd.SysProcAttr.CreationFlags&windows.CREATE_NEW_CONSOLE == 0 {
 		t.Errorf("CreationFlags should include CREATE_NEW_CONSOLE (0x%x), got 0x%x",
-			createNewConsole, cmd.SysProcAttr.CreationFlags)
+			windows.CREATE_NEW_CONSOLE, cmd.SysProcAttr.CreationFlags)
 	}
-	const createNoWindow = 0x08000000
-	if cmd.SysProcAttr.CreationFlags&createNoWindow != 0 {
+	if cmd.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW != 0 {
 		t.Errorf("CreationFlags must NOT include CREATE_NO_WINDOW (0x%x), got 0x%x — "+
 			"see #1521 for why this causes grandchild popups",
-			createNoWindow, cmd.SysProcAttr.CreationFlags)
+			windows.CREATE_NO_WINDOW, cmd.SysProcAttr.CreationFlags)
 	}
 }
 
@@ -71,7 +70,7 @@ func TestHideAgentWindowPreservesExistingSysProcAttr(t *testing.T) {
 	if cmd.SysProcAttr.CreationFlags&createUnicodeEnvironment == 0 {
 		t.Error("existing CreationFlags bits (CREATE_UNICODE_ENVIRONMENT) should be preserved")
 	}
-	if cmd.SysProcAttr.CreationFlags&createNewConsole == 0 {
+	if cmd.SysProcAttr.CreationFlags&windows.CREATE_NEW_CONSOLE == 0 {
 		t.Error("CREATE_NEW_CONSOLE should be OR'd into existing flags")
 	}
 }

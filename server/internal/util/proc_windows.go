@@ -3,8 +3,11 @@
 package util
 
 import (
+	"os/exec"
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 var (
@@ -18,10 +21,21 @@ var (
 
 const swHide = 0
 
-// EnsureHiddenConsole guarantees the daemon owns a console that is not
-// visible to the user. Every child process (git, cmd, etc.) inherits this
-// hidden console automatically, so no per-call SysProcAttr gymnastics are
-// needed.
+// HideChildConsole gives a background command a private, hidden console.
+// Its descendants can inherit it, including console programs started by a
+// Windows CLI shim. CREATE_NO_WINDOW would leave those launches without a
+// console to inherit (#1521). Redirected stdio keeps working.
+func HideChildConsole(cmd *exec.Cmd) {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.HideWindow = true
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NEW_CONSOLE
+}
+
+// EnsureHiddenConsole hides a private startup console without hiding a
+// terminal shared with the user. Commands that need a private console even
+// when the daemon is launched interactively use HideChildConsole.
 //
 // MUST be called at daemon startup before any child process is spawned —
 // the inherited hidden console only protects children started after this

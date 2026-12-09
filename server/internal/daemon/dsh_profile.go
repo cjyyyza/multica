@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/multica-ai/multica/server/internal/daemon/processtree"
+	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/multica-ai/multica/server/pkg/agent"
 	"github.com/multica-ai/multica/server/pkg/redact"
 )
@@ -327,6 +328,7 @@ func dshProfileRepair() agent.ExecFormatRepair {
 // for a package manager.
 func dshProvisionCommand(dshPath, spec string) *exec.Cmd {
 	cmd := exec.Command(dshPath, "plugin", "--profile", dshMulticaProfileName, "add", spec)
+	util.HideChildConsole(cmd)
 	cmd.Env = dshPluginEnv()
 	return cmd
 }
